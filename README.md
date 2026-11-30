@@ -111,7 +111,10 @@ build against it. Don't mix it with another Magnum/Corrade in the same build, an
 `libsmg.so` per process.
 
 `scripts/package_sdk.sh <build-dir> <out-dir>` builds the tarball from any build tree;
-`scripts/check_sdk.sh <tarball>` checks it from a fresh path.
+`scripts/check_sdk.sh <tarball>` checks it from a fresh path. Its consumer test opens a window: it
+uses `DISPLAY`/`WAYLAND_DISPLAY` when set, else `xvfb-run` (plus Mesa's software GL), and fails if
+neither exists unless `SMG_SDK_SKIP_GUI=1`. Running `test/consumer` by hand, split the same way:
+`ctest -LE gui` needs no display, `ctest -L gui` does (or configure with `-DSMG_CONSUMER_GUI=OFF`).
 
 ### Using smg from CMake
 
