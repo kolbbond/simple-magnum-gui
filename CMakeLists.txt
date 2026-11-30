@@ -65,25 +65,39 @@ if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
 endif()
 
 # Output paths: Magnum finds plugins in magnum/ beside its libraries, so the build tree needs them
-# collected. A subproject keeps the parent's dirs, or collects into its own scope only.
-if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-    if(SMG_IS_TOP_LEVEL)
-        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin CACHE PATH "" FORCE)
-        set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "" FORCE)
-        set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "" FORCE)
-    else()
+# collected. Each dir is decided alone, so every configure gives the same result; a subproject only
+# fills what the parent left unset, in its own scope, and never writes the parent's cache.
+if(SMG_IS_TOP_LEVEL)
+    if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin CACHE PATH "")
+    endif()
+    if(NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+        set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "")
+    endif()
+    if(NOT DEFINED CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
+        set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "")
+    endif()
+else()
+    if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+        # Windows DLLs resolve beside the exe: the parent should set CMAKE_RUNTIME_OUTPUT_DIRECTORY
+        # to ${CMAKE_BINARY_DIR}/bin (see README), where smg puts its DLLs either way
         if(WIN32)
-            # DLLs resolve beside the exe: a cache entry also reaches parent targets declared after us
-            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin CACHE PATH "")
+            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
         else()
             set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
         endif()
-        set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+    endif()
+    if(NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+        # plugins are module libraries: keep them in magnum/ beside the Magnum DLLs
+        if(WIN32)
+            set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+        else()
+            set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+        endif()
+    endif()
+    if(NOT DEFINED CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
         set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
     endif()
-endif()
-if(NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
-    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
 endif()
 
 # Option to use system-installed dependencies instead of building from source
@@ -304,13 +318,9 @@ endif()
 
 # vendored deps outside ALL (see external/CMakeLists.txt): pull in the plugins nothing links
 if(NOT USE_SYSTEM_MAGNUM AND NOT SMG_INSTALL)
-    foreach(_smg_plugin IN ITEMS AnyImageImporter StbImageImporter AnySceneImporter ObjImporter
-            AnyImageConverter StbImageConverter MagnumFont)
-        if(TARGET ${_smg_plugin})
-            add_dependencies(smg ${_smg_plugin})
-        endif()
-    endforeach()
-    unset(_smg_plugin)
+    if(SMG_VENDORED_PLUGINS)
+        add_dependencies(smg ${SMG_VENDORED_PLUGINS})
+    endif()
 endif()
 
 # Public headers require C++17; propagate it to consumers via the exported interface
