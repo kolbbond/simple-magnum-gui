@@ -1,21 +1,31 @@
 #!/usr/bin/env bash
-# Unpack an smg SDK tarball somewhere it was never built and build test/consumer against it.
-# usage: scripts/check_sdk.sh <smg-*.tar.gz>
+# Build test/consumer against an smg SDK: a tarball (unpacked somewhere it was never built)
+# or an already-installed prefix directory.
+# usage: scripts/check_sdk.sh <smg-*.tar.gz | prefix-dir>
 set -euo pipefail
 
-tarball=$(realpath "${1:?usage: $0 <smg-*.tar.gz>}")
+sdk=$(realpath "${1:?usage: $0 <smg-*.tar.gz | prefix-dir>}")
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")/../test/consumer" && pwd)
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-tar -C "$tmp" -xzf "$tarball"
-tops=("$tmp"/*/)
-if [ "${#tops[@]}" -ne 1 ]; then
-    echo "check_sdk: expected one top-level dir in $tarball, got ${#tops[@]}" >&2
+if [ -d "$sdk" ]; then
+    prefix=$sdk
+else
+    mkdir "$tmp/sdk"
+    tar -C "$tmp/sdk" -xzf "$sdk"
+    tops=("$tmp"/sdk/*/)
+    if [ "${#tops[@]}" -ne 1 ]; then
+        echo "check_sdk: expected one top-level dir in $sdk, got ${#tops[@]}" >&2
+        exit 1
+    fi
+    prefix=${tops[0]%/}
+fi
+if [ ! -f "$prefix/lib/cmake/smg/smgConfig.cmake" ]; then
+    echo "check_sdk: no lib/cmake/smg/smgConfig.cmake in $prefix" >&2
     exit 1
 fi
-prefix=${tops[0]%/}
 
 generator=()
 command -v ninja >/dev/null 2>&1 && generator=(-G Ninja)
