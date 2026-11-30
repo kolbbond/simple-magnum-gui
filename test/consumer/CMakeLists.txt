@@ -22,11 +22,14 @@ target_compile_definitions(smg_consumer PRIVATE SMG_CONSUMER_PREFIX="${SMG_CONSU
 enable_testing()
 add_test(NAME smg_consumer COMMAND smg_consumer)
 
-# real window path: needs a GL context (a display, or xvfb-run on headless CI)
-set(SMG_CONSUMER_SHOT ${CMAKE_CURRENT_BINARY_DIR}/consumer.png)
-add_test(NAME smg_consumer_gui_clean COMMAND ${CMAKE_COMMAND} -E rm -f ${SMG_CONSUMER_SHOT})
-add_test(NAME smg_consumer_gui COMMAND smg_consumer --smg-hidden --smg-screenshot ${SMG_CONSUMER_SHOT})
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/check_png.cmake [=[
+# real window path: needs a GL context (a display, or xvfb-run on headless CI). Headless callers
+# pass -DSMG_CONSUMER_GUI=OFF, or split runs with `ctest -LE gui` / `ctest -L gui`
+option(SMG_CONSUMER_GUI "register the consumer tests that open a window" ON)
+if(SMG_CONSUMER_GUI)
+    set(SMG_CONSUMER_SHOT ${CMAKE_CURRENT_BINARY_DIR}/consumer.png)
+    add_test(NAME smg_consumer_gui_clean COMMAND ${CMAKE_COMMAND} -E rm -f ${SMG_CONSUMER_SHOT})
+    add_test(NAME smg_consumer_gui COMMAND smg_consumer --smg-hidden --smg-screenshot ${SMG_CONSUMER_SHOT})
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/check_png.cmake [=[
 if(NOT EXISTS "${PNG}")
     message(FATAL_ERROR "${PNG} was not written")
 endif()
@@ -36,7 +39,8 @@ if(_size EQUAL 0 OR NOT _magic STREQUAL "89504e470d0a1a0a")
     message(FATAL_ERROR "${PNG} is not a PNG (${_size} bytes, header ${_magic})")
 endif()
 ]=])
-add_test(NAME smg_consumer_gui_png COMMAND ${CMAKE_COMMAND} -DPNG=${SMG_CONSUMER_SHOT} -P ${CMAKE_CURRENT_BINARY_DIR}/check_png.cmake)
-set_tests_properties(smg_consumer_gui_clean PROPERTIES FIXTURES_SETUP smg_consumer_shot_clean)
-set_tests_properties(smg_consumer_gui PROPERTIES FIXTURES_REQUIRED smg_consumer_shot_clean FIXTURES_SETUP smg_consumer_shot LABELS gui TIMEOUT 60)
-set_tests_properties(smg_consumer_gui_png PROPERTIES FIXTURES_REQUIRED smg_consumer_shot LABELS gui)
+    add_test(NAME smg_consumer_gui_png COMMAND ${CMAKE_COMMAND} -DPNG=${SMG_CONSUMER_SHOT} -P ${CMAKE_CURRENT_BINARY_DIR}/check_png.cmake)
+    set_tests_properties(smg_consumer_gui_clean PROPERTIES FIXTURES_SETUP smg_consumer_shot_clean LABELS gui)
+    set_tests_properties(smg_consumer_gui PROPERTIES FIXTURES_REQUIRED smg_consumer_shot_clean FIXTURES_SETUP smg_consumer_shot LABELS gui TIMEOUT 60)
+    set_tests_properties(smg_consumer_gui_png PROPERTIES FIXTURES_REQUIRED smg_consumer_shot LABELS gui)
+endif()
