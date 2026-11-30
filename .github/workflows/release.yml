@@ -319,11 +319,13 @@ jobs:
     runs-on: ubuntu-latest
     container: quay.io/pypa/manylinux_2_28_x86_64
     steps:
+      # Xvfb, xauth and Mesa's software DRI driver: check_sdk.sh runs the consumer's gui test under xvfb-run
       - name: Install build deps
         run: >
           dnf install -y --setopt=install_weak_deps=False
           SDL2-devel freetype-devel mesa-libGL-devel
           libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel
+          xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libGL
 
       - uses: actions/checkout@v4
         with:
@@ -361,6 +363,8 @@ jobs:
         run: scripts/package_sdk.sh build dist
 
       - name: Check relocated SDK
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: scripts/check_sdk.sh dist/smg-*.tar.gz
 
       - uses: actions/upload-artifact@v4
@@ -380,7 +384,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ libsdl2-dev libgl-dev libopengl0 libfreetype6
+            cmake ninja-build g++ libsdl2-dev libgl-dev libopengl0 libfreetype6 \
+            xvfb xauth libgl1-mesa-dri
 
       - uses: actions/download-artifact@v4
         with:
@@ -392,6 +397,8 @@ jobs:
         run: sha256sum -c smg-*.tar.gz.sha256
 
       - name: Check relocated SDK
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: scripts/check_sdk.sh dist/smg-*.tar.gz
 
   release:

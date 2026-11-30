@@ -55,7 +55,30 @@ jobs:
         run: cmake --install build
 
       - name: Consumer smoke test
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           cmake -S test/consumer -B build-consumer -G Ninja -DCMAKE_PREFIX_PATH=${{ runner.temp }}/smg
           cmake --build build-consumer
-          ctest --test-dir build-consumer --output-on-failure
+          ctest --test-dir build-consumer -LE gui --output-on-failure
+          xvfb-run -a -s "-screen 0 1920x1080x24" ctest --test-dir build-consumer -L gui --output-on-failure
+
+  # smg via add_subdirectory: stable output dirs, opt-in plugins built, nothing installed
+  subproject:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ libsdl2-dev libgl1-mesa-dev xorg-dev libfreetype-dev pkg-config
+
+      - name: Check subproject
+        env:
+          SMG_JOBS: "4"
+          SMG_CHECK_FREETYPE: "1"
+        run: scripts/check_subproject.sh
