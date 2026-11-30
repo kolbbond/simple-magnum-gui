@@ -5,26 +5,16 @@ if(TARGET smg::smg)
     return()
 endif()
 
-# Compute the installation prefix relative to this file.
-get_filename_component(_IMPORT_PREFIX "${CMAKE_CURRENT_LIST_FILE}" PATH)
-get_filename_component(_IMPORT_PREFIX "${_IMPORT_PREFIX}" PATH)  # up from lib/cmake/smg
-get_filename_component(_IMPORT_PREFIX "${_IMPORT_PREFIX}" PATH)  # up from lib/cmake
-get_filename_component(_IMPORT_PREFIX "${_IMPORT_PREFIX}" PATH)  # up from lib
+get_filename_component(_IMPORT_PREFIX "${CMAKE_CURRENT_LIST_DIR}/@_SMG_CONFIG_TO_PREFIX@" ABSOLUTE)
 
-# Create imported target smg::smg
-add_library(smg::smg SHARED IMPORTED)
-
-# Build interface link libraries (SceneGraph is conditional)
-set(_SMG_INTERFACE_LIBS "Corrade::Utility;Magnum::Sdl2Application;Magnum::Magnum;Magnum::GL;Magnum::MeshTools;Magnum::Primitives;Magnum::Shaders;Magnum::Trade;Magnum::Text;MagnumIntegration::ImGui")
-if(@ENABLE_SCENEGRAPH@)
-    list(APPEND _SMG_INTERFACE_LIBS "Magnum::SceneGraph")
-endif()
+add_library(smg::smg @_SMG_LIBRARY_TYPE@ IMPORTED)
 
 set_target_properties(smg::smg PROPERTIES
     # bloom headers are flat, so the subdir is on the path too -- keep in sync
     # with the $<INSTALL_INTERFACE:> in CMakeLists.txt, which the export path uses
     INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/@CMAKE_INSTALL_INCLUDEDIR@;${_IMPORT_PREFIX}/@CMAKE_INSTALL_INCLUDEDIR@/smg/bloom"
-    INTERFACE_LINK_LIBRARIES "${_SMG_INTERFACE_LIBS}"
+    # PUBLIC link libraries, read off the target like the defines below
+    INTERFACE_LINK_LIBRARIES "@_SMG_EXPORT_LIBS@"
     # PUBLIC defines/features the library was compiled with -- consumers MUST match
     # these (ScenePanel's layout depends on SMG_WITH_BLOOM etc.) or they get UB.
     INTERFACE_COMPILE_DEFINITIONS "@_SMG_EXPORT_DEFS@"
@@ -50,6 +40,10 @@ if(WIN32)
     set_property(TARGET smg::smg PROPERTY MAP_IMPORTED_CONFIG_RELEASE Release RelWithDebInfo Debug "")
     set_property(TARGET smg::smg PROPERTY MAP_IMPORTED_CONFIG_RELWITHDEBINFO RelWithDebInfo Release Debug "")
     set_property(TARGET smg::smg PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL MinSizeRel Release RelWithDebInfo "")
+elseif(@SMG_PLATFORM_WASM@)
+    set_target_properties(smg::smg PROPERTIES
+        IMPORTED_LOCATION "${_IMPORT_PREFIX}/@CMAKE_INSTALL_LIBDIR@/smg/libsmg.a"
+    )
 elseif(APPLE)
     set_target_properties(smg::smg PROPERTIES
         IMPORTED_LOCATION "${_IMPORT_PREFIX}/@CMAKE_INSTALL_LIBDIR@/smg/libsmg.dylib"
@@ -61,4 +55,4 @@ else()
     )
 endif()
 
-unset(_SMG_INTERFACE_LIBS)
+unset(_IMPORT_PREFIX)
