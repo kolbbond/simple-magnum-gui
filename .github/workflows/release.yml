@@ -324,6 +324,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False
           SDL2-devel freetype-devel mesa-libGL-devel
           libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel
+          xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers
 
       - uses: actions/checkout@v4
         with:
@@ -360,8 +361,11 @@ jobs:
       - name: Package
         run: scripts/package_sdk.sh build dist
 
-      - name: Check relocated SDK
-        run: scripts/check_sdk.sh dist/smg-*.tar.gz
+      # check_sdk.sh runs every consumer test, unit and gui, so the whole script goes under xvfb
+      - name: Check relocated SDK (xvfb)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/check_sdk.sh dist/smg-*.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
@@ -380,7 +384,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ libsdl2-dev libgl-dev libopengl0 libfreetype6
+            cmake ninja-build g++ libsdl2-dev libgl-dev libopengl0 libsdl2-2.0-0 libfreetype6 \
+            xvfb xauth libgl1-mesa-dri
 
       - uses: actions/download-artifact@v4
         with:
@@ -391,8 +396,10 @@ jobs:
         working-directory: dist
         run: sha256sum -c smg-*.tar.gz.sha256
 
-      - name: Check relocated SDK
-        run: scripts/check_sdk.sh dist/smg-*.tar.gz
+      - name: Check relocated SDK (xvfb)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" scripts/check_sdk.sh dist/smg-*.tar.gz
 
   release:
     needs: [linux, linux-smoke, windows, windows-smoke, sdk-linux, sdk-consumer]
@@ -404,6 +411,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # smg-linux (smg-tools-*), smg-windows (smg-examples-*), smg-sdk-linux-x86_64 (smg-<ver>-linux-*);
+      # distinct file names, so merging is safe. smoke-windows is not smg-*
       - uses: actions/download-artifact@v4
         with:
           path: dist
