@@ -1,8 +1,10 @@
-// Headless smoke test of the installed package: umbrella header parses with only
-// the exported defines, symbols link, ScenePanel's layout matches libsmg's, and
-// plugins load from the prefix this was configured against (catches a relocated SDK
-// silently picking up the build tree's baked-in plugin dir).
+// Smoke test of the installed package. With no arguments, headless: umbrella header
+// parses with only the exported defines, symbols link, ScenePanel's layout matches
+// libsmg's, and plugins load from the prefix this was configured against (catches a
+// relocated SDK silently picking up the build tree's baked-in plugin dir). With
+// arguments (--smg-hidden --smg-screenshot out.png), a real GuiBase draws one frame.
 #include <smg/smg.hh>
+#include <imgui.h>
 
 #include <Corrade/Containers/StringView.h>
 #include <Corrade/PluginManager/Manager.h>
@@ -30,7 +32,25 @@ int check_plugin(const char* name) {
     return 0;
 }
 
-int main() {
+int run_gui(int argc, char** argv) {
+    smg::GuiConfig config;
+    config.title = "smg consumer";
+    config.size = { 320, 240 };
+    config.max_frames = 1; // --smg-screenshot then lands on frame 0
+    smg::GuiBase gui({ argc, argv }, config);
+    gui.add_callback([]() {
+        ImGui::SetNextWindowPos({ 10.0f, 10.0f });
+        ImGui::Begin("consumer");
+        ImGui::Text("smg %s", SMG_VERSION_STRING);
+        ImGui::End();
+        return 0;
+    });
+    return gui.exec();
+}
+
+int main(int argc, char** argv) {
+    if(argc > 1) return run_gui(argc, argv);
+
     int failures = 0;
 
     if(smg::scene_panel_abi_size() != sizeof(smg::ScenePanel)) {
