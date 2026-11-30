@@ -72,6 +72,23 @@
         "CI_BUILD": "ON"
       },
       "inherits": ["base"]
+    },
+    {
+      "name": "sdk",
+      "displayName": "SDK",
+      "description": "Release-like dev SDK (make install-sdk): shared libs, lib/ not lib64/, no tests/examples",
+      "binaryDir": "${sourceDir}/build-sdk",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_SHARED_LIBS": "ON",
+        "ENABLE_TESTING": "OFF",
+        "ENABLE_EXAMPLES": "OFF",
+        "CMAKE_INSTALL_LIBDIR": "lib",
+        "LIB_SUFFIX": "",
+        "MAGNUM_WITH_FREETYPEFONT": "ON",
+        "MAGNUM_WITH_MAGNUMFONT": "ON"
+      },
+      "inherits": ["base"]
     }
   ]
 }
