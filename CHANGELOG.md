@@ -20,10 +20,11 @@ Planned as 0.1.0, the first tagged release.
   - `smg-examples-<version>-win64.zip`: the examples plus every DLL and Magnum plugin they load
   - `smg-<version>-linux-x86_64.tar.gz`: relocatable C++ SDK (headers, shared libs, bundled
     Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built in `manylinux_2_28`
-    (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`)
+    (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`, whose consumer screenshot test
+    needs a display or `xvfb-run`; `SMG_SDK_SKIP_GUI=1` skips it)
   - a `.sha256` file for each, in `sha256sum` format
 - `scripts/check_subproject.sh`: builds smg via `add_subdirectory` and checks the subproject contract
-  (stable output dirs, opt-in plugins built, no install rules).
+  (stable output dirs, opt-in plugins built, no install rules); run by the `subproject` CI job.
 - Arch package `smg-tools-bin` for the release tarball (`packaging/arch/PKGBUILD`), with every bundled
   license under `/usr/share/licenses/smg-tools-bin/`.
 - `GuiBase`: window plus ImGui/ImPlot/ImPlot3D context and a per-frame callback loop; MSAA, HiDPI
