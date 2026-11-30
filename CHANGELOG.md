@@ -22,6 +22,8 @@ Planned as 0.1.0, the first tagged release.
     Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built in `manylinux_2_28`
     (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`)
   - a `.sha256` file for each, in `sha256sum` format
+- `scripts/check_subproject.sh`: builds smg via `add_subdirectory` and checks the subproject contract
+  (stable output dirs, opt-in plugins built, no install rules).
 - Arch package `smg-tools-bin` for the release tarball (`packaging/arch/PKGBUILD`), with every bundled
   license under `/usr/share/licenses/smg-tools-bin/`.
 - `GuiBase`: window plus ImGui/ImPlot/ImPlot3D context and a per-frame callback loop; MSAA, HiDPI

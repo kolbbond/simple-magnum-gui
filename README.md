@@ -128,6 +128,8 @@ target_link_libraries(app PRIVATE smg::smg)
 As a subproject (`add_subdirectory` or `FetchContent`) the same `smg::smg` target exists;
 tests, examples and smg's install rules default off there (`ENABLE_TESTING`,
 `ENABLE_EXAMPLES`, `SMG_INSTALL`).
+`scripts/check_subproject.sh` builds `test/subproject` that way (no display needed) and checks that
+output dirs survive a reconfigure, opt-in plugins (FreeTypeFont) build, and nothing installs.
 
 ### Windows
 
