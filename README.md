@@ -113,6 +113,22 @@ build against it. Don't mix it with another Magnum/Corrade in the same build, an
 `scripts/package_sdk.sh <build-dir> <out-dir>` builds the tarball from any build tree;
 `scripts/check_sdk.sh <tarball>` checks it from a fresh path.
 
+### Using smg from CMake
+
+Installed (from a release tarball or your own build; the bundled deps install alongside):
+```bash
+cmake -B build -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX=$HOME/.local/opt/smg
+cmake --build build && cmake --install build
+```
+```cmake
+find_package(smg CONFIG REQUIRED)    # -DCMAKE_PREFIX_PATH=$HOME/.local/opt/smg
+target_link_libraries(app PRIVATE smg::smg)
+```
+
+As a subproject (`add_subdirectory` or `FetchContent`) the same `smg::smg` target exists;
+tests, examples and smg's install rules default off there (`ENABLE_TESTING`,
+`ENABLE_EXAMPLES`, `SMG_INSTALL`).
+
 ### Windows
 
 Use vcpkg (classic mode) for SDL2/Freetype/libjpeg-turbo:
