@@ -54,7 +54,8 @@ ShSpriteSheetPr SpriteSheet::from_pixels(Corrade::Containers::ArrayView<const ch
 
 #ifdef SMG_WITH_IMAGE_IMPORT
 ShSpriteSheetPr SpriteSheet::load(const char* path, int cols, int rows) {
-    Corrade::PluginManager::Manager<Magnum::Trade::AbstractImporter> manager{ SMG_IMPORTER_DIR };
+    // default search: beside the Magnum library, then Magnum's build-tree dir
+    Corrade::PluginManager::Manager<Magnum::Trade::AbstractImporter> manager;
     Corrade::Containers::Pointer<Magnum::Trade::AbstractImporter> importer = manager.loadAndInstantiate("AnyImageImporter");
     if(!importer || !importer->openFile(path)) return nullptr;
     const Corrade::Containers::Optional<Magnum::Trade::ImageData2D> image = importer->image2D(0);

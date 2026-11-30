@@ -55,10 +55,19 @@ elseif(UNIX)
     set(CMAKE_INSTALL_RPATH "$ORIGIN;$ORIGIN/../..")
 endif()
 
-add_subdirectory(corrade)
-add_subdirectory(magnum)
-add_subdirectory(magnum-plugins)
-add_subdirectory(magnum-integration)
+# SMG_INSTALL governs smg and the deps it vendors together: without it, a parent's install would
+# ship Corrade/Magnum but no libsmg. EXCLUDE_FROM_ALL drops their install rules; smg depends on the
+# runtime-loaded plugins explicitly so they still build.
+if(SMG_INSTALL)
+    set(_smg_external_mode "")
+else()
+    set(_smg_external_mode EXCLUDE_FROM_ALL)
+endif()
+add_subdirectory(corrade ${_smg_external_mode})
+add_subdirectory(magnum ${_smg_external_mode})
+add_subdirectory(magnum-plugins ${_smg_external_mode})
+add_subdirectory(magnum-integration ${_smg_external_mode})
+unset(_smg_external_mode)
 
 # ImPlot/ImPlot3D don't have CMakeLists - sources are included directly by smg
 # Just expose the directories

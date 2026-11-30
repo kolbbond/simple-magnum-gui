@@ -1,5 +1,5 @@
 # smg as a subproject (add_subdirectory / FetchContent): smg::smg resolves from the build tree,
-# and smg adds no install rules or CPack config of its own.
+# and SMG_INSTALL defaults OFF: neither smg nor its vendored Corrade/Magnum add install rules.
 cmake_minimum_required(VERSION 3.16)
 project(smg-subproject LANGUAGES C CXX)
 
