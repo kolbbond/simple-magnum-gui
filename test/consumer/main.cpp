@@ -9,6 +9,7 @@
 #include <Magnum/Text/AbstractFont.h>
 #include <Magnum/Trade/AbstractImporter.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -17,14 +18,16 @@ template <class T>
 int check_plugin(const char* name) {
     Corrade::PluginManager::Manager<T> manager;
     const Corrade::Containers::StringView dir = manager.pluginDirectory();
-    const std::string real = std::filesystem::weakly_canonical(std::filesystem::path{ std::string{ dir.data(), dir.size() } }).string();
-    const std::string prefix = std::string{ SMG_CONSUMER_PREFIX } + "/";
-    if(real.compare(0, prefix.size(), prefix) != 0) {
-        std::printf("%s: plugin dir %s is outside %s\n", name, real.c_str(), SMG_CONSUMER_PREFIX);
+    const std::filesystem::path real = std::filesystem::weakly_canonical(std::filesystem::path{ std::string{ dir.data(), dir.size() } });
+    const std::filesystem::path prefix = std::filesystem::weakly_canonical(std::filesystem::path{ SMG_CONSUMER_PREFIX });
+    // by component: Corrade and CMake use '/', Windows paths '\'
+    const auto mismatch = std::mismatch(prefix.begin(), prefix.end(), real.begin(), real.end());
+    if(mismatch.first != prefix.end()) {
+        std::printf("%s: plugin dir %s is outside %s\n", name, real.string().c_str(), SMG_CONSUMER_PREFIX);
         return 1;
     }
     if(!(manager.load(name) & Corrade::PluginManager::LoadState::Loaded)) {
-        std::printf("%s: failed to load from %s\n", name, real.c_str());
+        std::printf("%s: failed to load from %s\n", name, real.string().c_str());
         return 1;
     }
     return 0;
