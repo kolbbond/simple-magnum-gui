@@ -72,7 +72,12 @@ if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
         set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "" FORCE)
         set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "" FORCE)
     else()
-        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+        if(WIN32)
+            # DLLs resolve beside the exe: a cache entry also reaches parent targets declared after us
+            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin CACHE PATH "")
+        else()
+            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+        endif()
         set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
         set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
     endif()
@@ -285,8 +290,8 @@ endif()
 target_include_directories(smg PRIVATE $<BUILD_INTERFACE:${SMG_IMGUIFILEDIALOG_DIR}>)
 
 # Optional PNG loading: AnyImageImporter + StbImageImporter are runtime-loadable
-# Magnum plugins (not link targets), so we just ensure they are built and tell
-# SpriteSheet::load where to find them. PluginManager comes in via Magnum::Trade.
+# Magnum plugins (not link targets), so we just ensure they are built. Magnum finds
+# them relative to its own library, in the build tree and an installed prefix alike.
 if(SMG_WITH_IMAGE_IMPORT)
     if(USE_SYSTEM_MAGNUM)
         find_package(Magnum REQUIRED AnyImageImporter)
@@ -295,10 +300,17 @@ if(SMG_WITH_IMAGE_IMPORT)
         add_dependencies(smg AnyImageImporter StbImageImporter)
     endif()
     target_compile_definitions(smg PUBLIC SMG_WITH_IMAGE_IMPORT)
-    # runtime plugin dir: used only by SpriteSheet.cpp, and it's a build-tree path
-    # that must never leak into the installed interface -> keep it PRIVATE
-    target_compile_definitions(smg PRIVATE
-        SMG_IMPORTER_DIR="${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/magnum/importers")
+endif()
+
+# vendored deps outside ALL (see external/CMakeLists.txt): pull in the plugins nothing links
+if(NOT USE_SYSTEM_MAGNUM AND NOT SMG_INSTALL)
+    foreach(_smg_plugin IN ITEMS AnyImageImporter StbImageImporter AnySceneImporter ObjImporter
+            AnyImageConverter StbImageConverter MagnumFont)
+        if(TARGET ${_smg_plugin})
+            add_dependencies(smg ${_smg_plugin})
+        endif()
+    endforeach()
+    unset(_smg_plugin)
 endif()
 
 # Public headers require C++17; propagate it to consumers via the exported interface
