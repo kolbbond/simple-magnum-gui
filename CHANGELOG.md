@@ -18,13 +18,20 @@ Planned as 0.1.0, the first tagged release.
   - `smg-tools-<version>-linux-x86_64.tar.gz`: relocatable `bin/smg-*` tools with private
     smg/Magnum libraries and plugins (`scripts/package_linux.sh`)
   - `smg-examples-<version>-win64.zip`: the examples plus every DLL and Magnum plugin they load
-  - `smg-<version>-linux-x86_64.tar.gz`: relocatable C++ SDK (headers, shared libs, bundled
-    Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built in `manylinux_2_28`
+  - `smg-<version>-linux-x86_64.tar.gz`, beside the tools tarball: relocatable dev SDK (headers,
+    shared libs, bundled Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built
+    in `manylinux_2_28`
     (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`, whose consumer screenshot test
     needs a display or `xvfb-run`; `SMG_SDK_SKIP_GUI=1` skips it)
   - a `.sha256` file for each, in `sha256sum` format
+- Installable CMake package: `cmake --install` writes `smgConfig.cmake`, headers and `libsmg` with the
+  source-built Corrade/Magnum deps, so a consumer does `find_package(smg CONFIG)` and links `smg::smg`.
+- `test/consumer`: a `find_package(smg)` consumer whose `gui`-labelled test renders a few frames with
+  `--smg-hidden --smg-screenshot`; it needs a display or `xvfb-run` plus Mesa software GL
+  (`-DSMG_CONSUMER_GUI=OFF` or `ctest -LE gui` skips it).
 - `scripts/check_subproject.sh`: builds smg via `add_subdirectory` and checks the subproject contract
   (stable output dirs, opt-in plugins built, no install rules); run by the `subproject` CI job.
+  A parent sets `SMG_INSTALL=ON` to install smg with its own targets.
 - Arch package `smg-tools-bin` for the release tarball (`packaging/arch/PKGBUILD`), with every bundled
   license under `/usr/share/licenses/smg-tools-bin/`.
 - `GuiBase`: window plus ImGui/ImPlot/ImPlot3D context and a per-frame callback loop; MSAA, HiDPI

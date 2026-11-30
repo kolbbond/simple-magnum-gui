@@ -130,7 +130,13 @@ target_link_libraries(app PRIVATE smg::smg)
 
 As a subproject (`add_subdirectory` or `FetchContent`) the same `smg::smg` target exists;
 tests, examples and smg's install rules default off there (`ENABLE_TESTING`,
-`ENABLE_EXAMPLES`, `SMG_INSTALL`).
+`ENABLE_EXAMPLES`, `SMG_INSTALL`). A parent that wants smg and its deps in its own install sets
+`-DSMG_INSTALL=ON`. The vendored deps stay out of `ALL`, but every Magnum plugin that's enabled,
+opt-in ones included (`-DMAGNUM_WITH_FREETYPEFONT=ON`), builds as a dependency of `smg`.
+Output dirs the parent leaves unset are set in smg's scope only, never in the parent's cache, so
+every configure gives the same layout. On Windows the runtime dir defaults to
+`${CMAKE_BINARY_DIR}/bin` and module libraries (plugins) go there too, beside the Magnum DLLs; set
+`CMAKE_RUNTIME_OUTPUT_DIRECTORY` to that dir in the parent so its exes find the DLLs.
 `scripts/check_subproject.sh` builds `test/subproject` that way (no display needed) and checks that
 output dirs survive a reconfigure, opt-in plugins (FreeTypeFont) build, and nothing installs.
 
