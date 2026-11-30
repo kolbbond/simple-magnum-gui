@@ -95,8 +95,8 @@ export LD_LIBRARY_PATH=/path/to/simple-magnum-gui/.deps/usr/lib:${LD_LIBRARY_PAT
 
 ### Prebuilt SDK (Linux)
 
-Each `v*` release ships a relocatable smg + Corrade/Magnum/plugins install, built in
-`manylinux_2_28` (runs on glibc ≥ 2.28):
+Each `v*` release attaches a relocatable dev SDK tarball (smg + Corrade/Magnum/plugins, CMake
+config) beside the tools tarball, built in `manylinux_2_28` (runs on glibc ≥ 2.28):
 ```bash
 ver=0.1.0
 curl -LO https://github.com/kolbbond/simple-magnum-gui/releases/download/v$ver/smg-$ver-linux-x86_64.tar.gz
@@ -111,7 +111,42 @@ build against it. Don't mix it with another Magnum/Corrade in the same build, an
 `libsmg.so` per process.
 
 `scripts/package_sdk.sh <build-dir> <out-dir>` builds the tarball from any build tree;
-`scripts/check_sdk.sh <tarball>` checks it from a fresh path.
+`scripts/check_sdk.sh <tarball | prefix-dir>` builds and runs `test/consumer` against an
+unpacked tarball or an installed prefix.
+
+### Install as a CMake package
+
+Build from source and install headers, `libsmg`, the bundled Corrade/Magnum and
+`lib/cmake/smg/smgConfig.cmake` into a prefix. Works with the default from-source (FetchContent)
+Magnum deps; no system Magnum needed:
+```bash
+make install-sdk PREFIX=~/.local/opt/smg
+# equivalently
+cmake --preset sdk                     # Release, shared libs, lib/ (not lib64/), no tests/examples
+nice -n 19 cmake --build build-sdk -j2
+cmake --install build-sdk --prefix ~/.local/opt/smg
+```
+
+Magnum builds are heavy: `install-sdk` builds at `nice -n 19` with `-j2`; raise it with
+`SDK_JOBS=8` (build dir: `SDK_BUILD_DIR`, default `build-sdk`).
+
+Consume it with `find_package`:
+```cmake
+cmake_minimum_required(VERSION 3.17)
+project(app LANGUAGES CXX)
+find_package(smg CONFIG REQUIRED)
+add_executable(app main.cpp)
+target_link_libraries(app PRIVATE smg::smg)
+```
+```bash
+cmake -S . -B build -DCMAKE_PREFIX_PATH=$HOME/.local/opt/smg
+cmake --build build
+./build/app --smg-hidden --smg-frames 5 --smg-screenshot shot.png   # smoke run; hidden window, still needs a display
+```
+
+`test/consumer` is the reference consumer: ctest label `unit` runs without a display, `gui` does
+the hidden screenshot run (`xvfb-run -a ctest -L gui` on a headless box).
+`scripts/check_sdk.sh ~/.local/opt/smg` builds and runs both against an installed prefix.
 
 ### Windows
 
