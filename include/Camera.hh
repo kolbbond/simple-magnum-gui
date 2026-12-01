@@ -3,6 +3,7 @@
 
 #include <Magnum/Magnum.h>
 #include <Magnum/Math/Matrix4.h>
+#include <Magnum/Math/Quaternion.h>
 #include <Magnum/Math/Vector2.h>
 #include <Magnum/Math/Vector3.h>
 
@@ -15,6 +16,9 @@ enum class UpAxis { Y, Z };
 class Camera {
 public:
     enum class Projection { Perspective, Orthographic };
+    // Turntable: yaw about a fixed world up axis, pitch clamped. Trackball: free rotation about the
+    // screen axes, the model following the cursor (ParaView-style).
+    enum class Mode { Turntable, Trackball };
 
     Camera();
 
@@ -34,8 +38,16 @@ public:
     // screen pixels (origin top-left, y-down) -> world-space ray; works for both projection modes
     [[nodiscard]] Ray unproject(const Magnum::Vector2& screen_px, const Magnum::Vector2& viewport_px) const;
 
+    // switching to Trackball keeps the current view; back to Turntable re-derives yaw/pitch
+    void set_mode(Mode m);
+    [[nodiscard]] Mode mode() const { return _mode; }
+
     void orbit(float dx, float dy); // screen-pixel deltas
     void pan(float dx, float dy);
+    void roll(float dx); // about the view axis; Trackball only (a turntable keeps its up axis)
+    // look at the pivot from direction `back` (pivot -> eye) with `up` toward the screen top;
+    // Turntable takes only the direction
+    void set_view(const Magnum::Vector3& back, const Magnum::Vector3& up);
     void zoom(float delta); // + = closer
     void fit(const Bounds& b, float margin = 1.5f);
 
@@ -58,7 +70,12 @@ public:
     [[nodiscard]] UpAxis up_axis() const { return _up; }
 
 private:
+    struct Basis {
+        Magnum::Vector3 right, up, back; // camera axes in world space; back = pivot -> eye
+    };
     [[nodiscard]] Magnum::Vector3 up_vector() const;
+    [[nodiscard]] Basis basis() const;
+    void set_turntable(const Magnum::Vector3& back);
 
     Magnum::Vector3 _pivot{ 0.0f };
     float _distance{ 5.0f };
@@ -72,6 +89,8 @@ private:
     float _scene_radius{ 0.0f }; // 0 = unknown -> manual near/far
     UpAxis _up{ UpAxis::Y };
     Projection _projection{ Projection::Perspective };
+    Mode _mode{ Mode::Turntable };
+    Magnum::Quaternion _orient; // Trackball: camera -> world
 };
 
 } // namespace smg

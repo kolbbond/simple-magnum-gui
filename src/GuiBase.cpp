@@ -327,9 +327,10 @@ GL::AbstractFramebuffer& GuiBase::main_framebuffer() {
 
 Vector2i GuiBase::framebuffer_size() const { return _offscreen ? _offscreen->viewport().size() : framebufferSize(); }
 
-void GuiBase::screenshot(const std::string& path, bool with_ui) {
+void GuiBase::screenshot(const std::string& path, bool with_ui, const Range2D& region) {
     _shot_path = path;
     _shot_with_ui = with_ui;
+    _shot_region = region;
 }
 
 void GuiBase::start_recording(const std::string& dir, int every, bool with_ui) {
@@ -341,8 +342,10 @@ void GuiBase::start_recording(const std::string& dir, int every, bool with_ui) {
     _record_index = 0;
 }
 
-Image2D GuiBase::grab() {
-    Image2D image = main_framebuffer().read(Range2Di{ {}, framebuffer_size() }, { PixelFormat::RGBA8Unorm });
+Image2D GuiBase::grab() { return grab(Range2Di{ {}, framebuffer_size() }); }
+
+Image2D GuiBase::grab(const Range2Di& region) {
+    Image2D image = main_framebuffer().read(region, { PixelFormat::RGBA8Unorm });
     if(!_transparent) {
         // an opaque window's alpha is whatever the UI blended into it
         for(Containers::StridedArrayView1D<Color4ub> row : image.pixels<Color4ub>())
@@ -355,15 +358,26 @@ void GuiBase::capture_pending(bool ui_drawn) {
     const bool shot = !_shot_path.empty() && _shot_with_ui == ui_drawn;
     const bool frame = recording() && _record_with_ui == ui_drawn && _frames % _record_every == 0;
     if(!shot && !frame) return;
-    const Image2D image = grab();
+    const Vector2i fb = framebuffer_size();
     if(shot) {
-        if(save_image(image, _shot_path)) std::printf("smg: saved %s\n", _shot_path.c_str());
+        Range2Di region{ {}, fb };
+        if(_shot_region.size().product() > 0.0f) {
+            // ImGui points, y down -> framebuffer pixels, y up
+            const ImVec2 s = ImGui::GetIO().DisplayFramebufferScale;
+            const Vector2 scale{ s.x, s.y };
+            const Vector2i lo{ _shot_region.min() * scale };
+            const Vector2i hi{ _shot_region.max() * scale };
+            region = Range2Di{ Math::clamp(Vector2i{ lo.x(), fb.y() - hi.y() }, Vector2i{}, fb),
+                Math::clamp(Vector2i{ hi.x(), fb.y() - lo.y() }, Vector2i{}, fb) };
+        }
+        if(region.size().product() > 0 && save_image(grab(region), _shot_path)) std::printf("smg: saved %s\n", _shot_path.c_str());
         _shot_path.clear();
+        _shot_region = {};
     }
     if(frame) {
         char name[32];
         std::snprintf(name, sizeof(name), "frame_%05ld.png", _record_index++);
-        save_image(image, (std::filesystem::u8path(_record_dir) / name).u8string());
+        save_image(grab(), (std::filesystem::u8path(_record_dir) / name).u8string());
     }
 }
 

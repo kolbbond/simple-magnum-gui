@@ -2,6 +2,7 @@
 #include "SceneTypes.hh"
 #include "test_util.hh"
 
+#include <Magnum/Math/Functions.h>
 #include <Magnum/Math/Vector4.h>
 
 using smg::Bounds;
@@ -111,6 +112,67 @@ int main() {
     Camera fresh;
     CHECK(smgtest::approx(fresh.clip_range().x(), 0.05f));
     CHECK(smgtest::approx(fresh.clip_range().y(), 500.0f));
+
+    // trackball: switching keeps the view, the model follows the cursor, no pitch clamp
+    {
+        Camera tb;
+        Bounds unit;
+        unit.expand(Magnum::Vector3{ -1.0f });
+        unit.expand(Magnum::Vector3{ 1.0f });
+        tb.fit(unit);
+        const auto ndc_of = [&tb](const Magnum::Vector3& p) {
+            const Magnum::Vector4 c = tb.projection(1.0f) * tb.view() * Magnum::Vector4{ p, 1.0f };
+            return c.xyz() / c.w();
+        };
+        const Magnum::Vector3 eye0 = tb.eye();
+        const Magnum::Vector3 probe0 = ndc_of(Magnum::Vector3{ 0.3f, -0.2f, 0.5f });
+        tb.set_mode(Camera::Mode::Trackball);
+        CHECK(tb.mode() == Camera::Mode::Trackball);
+        CHECK((tb.eye() - eye0).length() < 1e-4f);
+        CHECK((ndc_of(Magnum::Vector3{ 0.3f, -0.2f, 0.5f }) - probe0).length() < 1e-4f);
+
+        // a point between pivot and eye moves with the drag: right, then down (screen y is down)
+        const Magnum::Vector3 near_point = tb.pivot() + (tb.eye() - tb.pivot()) * 0.5f;
+        const Magnum::Vector3 a0 = ndc_of(near_point);
+        tb.orbit(20.0f, 0.0f);
+        CHECK(ndc_of(near_point).x() > a0.x() + 0.01f);
+        CHECK(smgtest::approx(ndc_of(near_point).y(), a0.y(), 1e-3f));
+        const Magnum::Vector3 a1 = ndc_of(near_point);
+        tb.orbit(0.0f, 20.0f);
+        CHECK(ndc_of(near_point).y() < a1.y() - 0.01f);
+
+        // past the pole and back: distance held, view stays finite
+        const float d = (tb.eye() - tb.pivot()).length();
+        tb.orbit(0.0f, 400.0f);
+        CHECK(smgtest::approx((tb.eye() - tb.pivot()).length(), d, 1e-3f));
+        CHECK(!Magnum::Math::isNan(tb.view().translation()).any());
+
+        // roll turns about the view axis: the eye stays put
+        const Magnum::Vector3 e1 = tb.eye();
+        tb.roll(50.0f);
+        CHECK((tb.eye() - e1).length() < 1e-4f);
+
+        // set_view: eye along `back`, `up` points to the screen top
+        tb.set_view(Magnum::Vector3::zAxis(), Magnum::Vector3::yAxis());
+        CHECK(((tb.eye() - tb.pivot()).normalized() - Magnum::Vector3::zAxis()).length() < 1e-4f);
+        const Magnum::Vector3 top = ndc_of(tb.pivot() + Magnum::Vector3::yAxis() * 0.5f);
+        CHECK(smgtest::approx(top.x(), 0.0f, 1e-4f));
+        CHECK(top.y() > 0.0f);
+        // up parallel to the view direction still yields a valid basis
+        tb.set_view(Magnum::Vector3::yAxis(), Magnum::Vector3::yAxis());
+        CHECK(!Magnum::Math::isNan(tb.view().translation()).any());
+
+        // back to turntable keeps the eye direction (within the pitch limit)
+        tb.set_view(Magnum::Vector3{ 1.0f, 0.5f, 1.0f }.normalized(), Magnum::Vector3::yAxis());
+        const Magnum::Vector3 e2 = tb.eye();
+        tb.set_mode(Camera::Mode::Turntable);
+        CHECK((tb.eye() - e2).length() < 1e-3f);
+
+        // turntable ignores roll
+        const Magnum::Matrix4 v = tb.view();
+        tb.roll(50.0f);
+        CHECK((tb.view().translation() - v.translation()).length() < 1e-6f);
+    }
 
     TEST_RETURN();
 }

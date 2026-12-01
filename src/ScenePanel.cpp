@@ -215,9 +215,14 @@ void ScenePanel::handle_input(const Magnum::Vector2& image_size) {
     if(!ImGui::IsItemActive()) return;
     const float dx = io.MouseDelta.x;
     const float dy = io.MouseDelta.y;
-    if(ImGui::IsMouseDragging(ImGuiMouseButton_Left))
-        _camera.orbit(dx, dy);
-    else if(ImGui::IsMouseDragging(ImGuiMouseButton_Middle))
+    if(ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        if(io.KeyShift)
+            _camera.pan(dx, dy);
+        else if(io.KeyCtrl)
+            _camera.roll(dx);
+        else
+            _camera.orbit(dx, dy);
+    } else if(ImGui::IsMouseDragging(ImGuiMouseButton_Middle))
         _camera.pan(dx, dy);
     else if(ImGui::IsMouseDragging(ImGuiMouseButton_Right))
         _camera.zoom(-dy * 0.1f);

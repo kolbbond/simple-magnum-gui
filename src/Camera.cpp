@@ -6,6 +6,7 @@
 #include <Magnum/Math/Angle.h>
 #include <Magnum/Math/Constants.h>
 #include <Magnum/Math/Functions.h>
+#include <Magnum/Math/Matrix3.h>
 #include <Magnum/Math/Vector4.h>
 
 #include "SceneTypes.hh"
@@ -25,16 +26,54 @@ Camera::Camera() = default;
 
 Magnum::Vector3 Camera::up_vector() const { return _up == UpAxis::Y ? Magnum::Vector3::yAxis() : Magnum::Vector3::zAxis(); }
 
-Magnum::Vector3 Camera::eye() const {
+Camera::Basis Camera::basis() const {
+    if(_mode == Mode::Trackball) {
+        return Basis{ _orient.transformVectorNormalized(Magnum::Vector3::xAxis()),
+            _orient.transformVectorNormalized(Magnum::Vector3::yAxis()),
+            _orient.transformVectorNormalized(Magnum::Vector3::zAxis()) };
+    }
     const float cp = std::cos(_pitch);
     const float sp = std::sin(_pitch);
-    // direction from pivot toward eye; elevation along the up axis
-    const Magnum::Vector3 dir = _up == UpAxis::Y ? Magnum::Vector3{ cp * std::sin(_yaw), sp, cp * std::cos(_yaw) }
-                                                 : Magnum::Vector3{ cp * std::sin(_yaw), cp * std::cos(_yaw), sp };
-    return _pivot + dir * _distance;
+    // elevation along the up axis
+    const Magnum::Vector3 back = _up == UpAxis::Y ? Magnum::Vector3{ cp * std::sin(_yaw), sp, cp * std::cos(_yaw) }
+                                                  : Magnum::Vector3{ cp * std::sin(_yaw), cp * std::cos(_yaw), sp };
+    const Magnum::Vector3 right = Magnum::Math::cross(up_vector(), back).normalized();
+    return Basis{ right, Magnum::Math::cross(back, right), back };
 }
 
-Magnum::Matrix4 Camera::view() const { return Magnum::Matrix4::lookAt(eye(), _pivot, up_vector()).invertedRigid(); }
+Magnum::Vector3 Camera::eye() const { return _pivot + basis().back * _distance; }
+
+Magnum::Matrix4 Camera::view() const { return Magnum::Matrix4::lookAt(eye(), _pivot, basis().up).invertedRigid(); }
+
+void Camera::set_mode(Mode m) {
+    if(m == _mode) return;
+    const Basis b = basis();
+    _mode = m;
+    if(m == Mode::Trackball)
+        set_view(b.back, b.up);
+    else
+        set_turntable(b.back);
+}
+
+void Camera::set_turntable(const Magnum::Vector3& back) {
+    const Magnum::Vector3 d = back.normalized();
+    const float elev = _up == UpAxis::Y ? d.y() : d.z();
+    _pitch = std::clamp(std::asin(std::clamp(elev, -1.0f, 1.0f)), -kPitchLimit, kPitchLimit);
+    _yaw = _up == UpAxis::Y ? std::atan2(d.x(), d.z()) : std::atan2(d.x(), d.y());
+}
+
+void Camera::set_view(const Magnum::Vector3& back, const Magnum::Vector3& up) {
+    if(_mode == Mode::Turntable) {
+        set_turntable(back);
+        return;
+    }
+    const Magnum::Vector3 z = back.normalized();
+    Magnum::Vector3 x = Magnum::Math::cross(up, z);
+    // up parallel to the view direction: any perpendicular will do
+    if(x.dot() < 1e-12f) x = Magnum::Math::cross(std::abs(z.x()) < 0.9f ? Magnum::Vector3::xAxis() : Magnum::Vector3::yAxis(), z);
+    x = x.normalized();
+    _orient = Magnum::Quaternion::fromMatrix(Magnum::Matrix3x3{ x, Magnum::Math::cross(z, x), z });
+}
 
 void Camera::set_scene_bounds(const Bounds& b) {
     if(b.empty()) {
@@ -70,8 +109,11 @@ Magnum::Matrix4 Camera::projection(float aspect) const {
 
 void Camera::iso() {
     _projection = Projection::Orthographic;
+    const Mode mode = _mode;
+    _mode = Mode::Turntable;
     _yaw = float(Magnum::Constants::piHalf()) * 0.5f; // 45 deg
     _pitch = std::atan(0.5f); // ~26.57 deg, 2:1 dimetric
+    set_mode(mode);
 }
 
 Camera::Ray Camera::unproject(const Magnum::Vector2& screen_px, const Magnum::Vector2& viewport_px) const {
@@ -89,16 +131,27 @@ Camera::Ray Camera::unproject(const Magnum::Vector2& screen_px, const Magnum::Ve
 }
 
 void Camera::orbit(float dx, float dy) {
-    _yaw += dx * kOrbitRate;
-    _pitch = std::clamp(_pitch - dy * kOrbitRate, -kPitchLimit, kPitchLimit);
+    if(_mode == Mode::Turntable) {
+        _yaw += dx * kOrbitRate;
+        _pitch = std::clamp(_pitch - dy * kOrbitRate, -kPitchLimit, kPitchLimit);
+        return;
+    }
+    // the model turns about screen-up by dx and screen-right by dy (y down), so the camera turns back
+    const Magnum::Vector3 axis{ dy, dx, 0.0f };
+    const float len = axis.length();
+    if(len <= 0.0f) return;
+    _orient = (_orient * Magnum::Quaternion::rotation(Magnum::Rad{ -len * kOrbitRate }, axis / len)).normalized();
+}
+
+void Camera::roll(float dx) {
+    if(_mode == Mode::Turntable) return;
+    _orient = (_orient * Magnum::Quaternion::rotation(Magnum::Rad{ dx * kOrbitRate }, Magnum::Vector3::zAxis())).normalized();
 }
 
 void Camera::pan(float dx, float dy) {
-    const Magnum::Vector3 forward = (_pivot - eye()).normalized();
-    const Magnum::Vector3 right = Magnum::Math::cross(forward, up_vector()).normalized();
-    const Magnum::Vector3 trueUp = Magnum::Math::cross(right, forward);
+    const Basis b = basis();
     const float scale = kPanRate * _distance;
-    _pivot += (-dx * right + dy * trueUp) * scale;
+    _pivot += (-dx * b.right + dy * b.up) * scale;
 }
 
 void Camera::zoom(float delta) {
