@@ -117,6 +117,9 @@ public:
     [[nodiscard]] float bloom_strength() const { return _bloom_strength; }
     void set_bloom_radius(float radius); // clamped to [0.001, 0.02]
     [[nodiscard]] float bloom_radius() const { return _bloom_radius; }
+    // only colour brighter than this (max channel, 0..1 scene units) glows; clamped to [0, 1]
+    void set_bloom_threshold(float threshold);
+    [[nodiscard]] float bloom_threshold() const { return _bloom_threshold; }
 
     void draw(const char* title, const Magnum::Vector2i& size = Magnum::Vector2i{ 640, 480 });
 
@@ -159,6 +162,7 @@ protected:
     bool _bloom_enabled{ true };
     float _bloom_strength{ 0.3f };
     float _bloom_radius{ 0.005f };
+    float _bloom_threshold{ 0.8f };
     std::shared_ptr<bloom::BloomRenderer> _bloom;
     Magnum::GL::Texture2D _postColor{ Magnum::NoCreate };
     Magnum::GL::Framebuffer _postFbo{ Magnum::NoCreate };

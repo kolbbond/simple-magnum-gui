@@ -64,6 +64,12 @@ namespace bloom{
 		setUniform(uniformLocation("mipLevel"), mip_level);
 	}
 
+	void BloomDownSample::set_bright_pass(const bool on, const float threshold, const float soft_knee){
+		setUniform(uniformLocation("prefilter"), on ? 1 : 0);
+		setUniform(uniformLocation("threshold"), threshold);
+		setUniform(uniformLocation("softKnee"), soft_knee);
+	}
+
 	void BloomDownSample::set_src_resolution(const Magnum::Vector2 src_resolution){
 		setUniform(uniformLocation("srcResolution"), src_resolution);
 	}

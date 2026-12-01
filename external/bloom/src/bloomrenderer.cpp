@@ -70,6 +70,11 @@ namespace bloom{
 		bloom_strength_ = bloom_strength;
 	}
 
+	void BloomRenderer::set_threshold(const Magnum::Float threshold, const Magnum::Float soft_knee){
+		threshold_ = threshold;
+		soft_knee_ = soft_knee;
+	}
+
 	void BloomRenderer::set_filter_radius(const Magnum::Float filter_radius){
 		filter_radius_ = filter_radius;
 	}
@@ -165,6 +170,7 @@ namespace bloom{
 		// down_sample_shader_->use();
 		down_sample_shader_->set_src_resolution(viewport_size_float_);
 		if(karis_average_on_downsample_)down_sample_shader_->set_mip_level(0);
+		down_sample_shader_->set_bright_pass(true, threshold_, soft_knee_);
 
 		// disable blending
 		Magnum::GL::Renderer::disable(Magnum::GL::Renderer::Feature::Blending);
@@ -190,8 +196,11 @@ namespace bloom{
 			// Set current mip as texture input for next iteration
 			mip.texture.bind(0);
 
-			// Disable Karis average for consequent downsamples
-			if(i==0)down_sample_shader_->set_mip_level(1);
+			// Karis average and bright pass apply to the first downsample only
+			if(i==0){
+				down_sample_shader_->set_mip_level(1);
+				down_sample_shader_->set_bright_pass(false, threshold_, soft_knee_);
+			}
 		}
 	}
 

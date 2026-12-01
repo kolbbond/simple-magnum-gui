@@ -58,6 +58,9 @@ namespace bloom{
 			// settings
 			bool karis_average_on_downsample_ = true;
 			Magnum::Float bloom_strength_ = 0.04f;
+			// LDR scene: only near-white highlights bloom; the dark clear colour stays out
+			Magnum::Float threshold_ = 0.8f;
+			Magnum::Float soft_knee_ = 0.5f;
 			Magnum::Float filter_radius_ = 0.005f;
 			Magnum::UnsignedInt mip_chain_length_ = 6;
 			Magnum::Int program_choice_ = 3;
@@ -94,6 +97,7 @@ namespace bloom{
 
 			// setters
 			void set_bloom_strength(const Magnum::Float bloom_strength);
+			void set_threshold(const Magnum::Float threshold, const Magnum::Float soft_knee = 0.5f); // bright-pass cut, scene colour units
 			void set_filter_radius(const Magnum::Float filter_radius);
 			void set_mip_chain_length(const Magnum::UnsignedInt mip_chain_length); // call initialize after changing the mip-chain length for it to take effect
 

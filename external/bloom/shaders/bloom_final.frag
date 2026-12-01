@@ -39,7 +39,8 @@ vec3 bloom_new()
 {
     vec3 hdrColor = texture(scene, TexCoords).rgb;
     vec3 bloomColor = texture(bloomBlur, TexCoords).rgb;
-    return mix(hdrColor, bloomColor, bloomStrength); // linear interpolation
+    // additive: the bloom buffer holds only the bright pass, so mixing would dim the scene
+    return hdrColor + bloomColor * bloomStrength;
 }
 
 vec3 bloom_blur()

@@ -12,6 +12,8 @@ uniform sampler2D srcTexture;
 uniform vec2 srcResolution;
 uniform float threshold = 1.0;      // in linear space
 uniform float softKnee  = 0.5;      // [0..1], fraction of threshold
+// first pass only: keep what is brighter than threshold, so a dark background never blooms
+uniform int prefilter = 0;
 
 
 // which mip we are writing to, used for Karis average
@@ -51,6 +53,16 @@ float KarisAverage(vec3 colLinear) {
     return 1.0f / (1.0f + luma);
 }
 
+
+// soft-knee bright pass on the brightest channel (keeps hue)
+vec3 BrightPass(vec3 c)
+{
+	float br = max(c.r, max(c.g, c.b));
+	float knee = threshold * softKnee;
+	float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
+	soft = soft * soft / (4.0 * knee + 1e-5);
+	return c * (max(soft, br - threshold) / max(br, 1e-5));
+}
 
 // NOTE: This is the readable version of this shader. It will be optimized!
 void main()
@@ -125,4 +137,5 @@ void main()
 		downsample += (j+k+l+m)*0.125;       // ok
 		break;
 	}
+	if (prefilter != 0) downsample = BrightPass(downsample);
 }

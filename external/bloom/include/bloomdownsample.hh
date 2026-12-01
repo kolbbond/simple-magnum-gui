@@ -50,6 +50,7 @@ namespace bloom{
 
 			// setters
 			void set_mip_level(const int mip_level);
+			void set_bright_pass(const bool on, const float threshold, const float soft_knee);
 			void set_src_resolution(const Magnum::Vector2 src_resolution);
 			void set_src_texture(const int source_texture);
 	};
