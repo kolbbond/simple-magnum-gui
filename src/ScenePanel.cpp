@@ -271,11 +271,14 @@ void ScenePanel::set_bloom_strength(float strength) { _bloom_strength = std::cla
 
 void ScenePanel::set_bloom_radius(float radius) { _bloom_radius = std::clamp(radius, 0.001f, 0.02f); }
 
+void ScenePanel::set_bloom_threshold(float threshold) { _bloom_threshold = std::clamp(threshold, 0.0f, 1.0f); }
+
 #ifdef SMG_WITH_BLOOM
 Magnum::GL::Texture2D& ScenePanel::bloom_pass(const Magnum::Vector2i& size) {
     (void)size;
     _bloom->set_bloom_strength(_bloom_strength);
     _bloom->set_filter_radius(_bloom_radius);
+    _bloom->set_threshold(_bloom_threshold);
     _bloom->render_bloom_texture(_color);
 
     // render_final composites into the currently bound FBO; _postFbo.bind()
@@ -322,6 +325,9 @@ void ScenePanel::draw(const char* title, const Magnum::Vector2i& size) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(110.0f);
         ImGui::SliderFloat("radius", &_bloom_radius, 0.001f, 0.02f, "%.4f");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(110.0f);
+        ImGui::SliderFloat("threshold", &_bloom_threshold, 0.0f, 1.0f, "%.2f");
     }
 #endif
     draw_section_controls();

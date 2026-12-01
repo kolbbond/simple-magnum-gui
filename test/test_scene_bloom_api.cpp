@@ -31,6 +31,13 @@ int main() {
     panel.set_bloom_radius(1.0f);
     CHECK(smgtest::approx(panel.bloom_radius(), 0.02f));
 
+    // threshold: dark background stays out of the glow by default; clamped to [0, 1]
+    CHECK(smgtest::approx(panel.bloom_threshold(), 0.8f));
+    panel.set_bloom_threshold(-0.5f);
+    CHECK(smgtest::approx(panel.bloom_threshold(), 0.0f));
+    panel.set_bloom_threshold(2.0f);
+    CHECK(smgtest::approx(panel.bloom_threshold(), 1.0f));
+
     // the availability flag must agree with how the library was built
 #ifdef SMG_WITH_BLOOM
     CHECK(smg::ScenePanel::bloom_available());
