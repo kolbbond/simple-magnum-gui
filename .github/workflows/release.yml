@@ -494,6 +494,9 @@ jobs:
 
       - name: Check relocated SDK
         shell: pwsh
+        # windows-latest has no OpenGL driver, so the window can't open
+        env:
+          SMG_SDK_SKIP_GUI: 1
         run: scripts/check_sdk.ps1 (Get-Item dist/smg-*-win64.zip).FullName
 
   release:
