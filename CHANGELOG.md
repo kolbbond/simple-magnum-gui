@@ -30,6 +30,11 @@ First tagged release.
     Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built in `manylinux_2_28`
     (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`)
   - a `.sha256` file for each, in `sha256sum` format
+- Installable dev package: `cmake --install` writes headers, `libsmg`, bundled Corrade/Magnum and
+  `smgConfig.cmake` (`smg::smg`) even with the default FetchContent-built Magnum deps.
+  `make install-sdk PREFIX=<prefix>` (`sdk` preset, nice'd `-j2`); `test/consumer` is an
+  out-of-tree `find_package(smg CONFIG)` consumer with `unit` and `gui` (hidden screenshot) ctest
+  labels; `scripts/check_sdk.sh` accepts a tarball or an installed prefix dir.
 - Arch package `smg-tools-bin` for the release tarball (`packaging/arch/PKGBUILD`), with every bundled
   license under `/usr/share/licenses/smg-tools-bin/`.
 - `GuiBase`: window plus ImGui/ImPlot/ImPlot3D context and a per-frame callback loop; MSAA, HiDPI

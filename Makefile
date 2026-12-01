@@ -18,7 +18,7 @@ endif
 CMAKE_FLAGS := -DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE)
 CMAKE_EXTRA_FLAGS ?=
 
-.PHONY: all configure build clean install test install-tools uninstall-tools package-linux
+.PHONY: all configure build clean install test install-tools uninstall-tools package-linux install-sdk
 
 all: build
 
@@ -63,3 +63,13 @@ VERSION ?= 0.0.0-dev
 package-linux: build
 	scripts/package_linux.sh $(BUILD_DIR) $(VERSION)
 	scripts/package_linux.sh --smoke dist/smg-tools-$(VERSION)-linux-x86_64.tar.gz
+
+# dev SDK (headers, libsmg, bundled Magnum, smgConfig.cmake) for find_package(smg) consumers;
+# Magnum builds are heavy, so nice'd and -j2 unless overridden
+SDK_BUILD_DIR ?= build-sdk
+SDK_JOBS ?= 2
+install-sdk: PREFIX = $(HOME)/.local/opt/smg
+install-sdk:
+	$(CMAKE) --preset sdk -B $(SDK_BUILD_DIR)
+	nice -n 19 $(CMAKE) --build $(SDK_BUILD_DIR) -j$(SDK_JOBS)
+	$(CMAKE) --install $(SDK_BUILD_DIR) --prefix "$(PREFIX)"
