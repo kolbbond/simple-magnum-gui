@@ -15,6 +15,19 @@ their `.sha256` files; that section becomes the release notes.
 - Windows SDK `smg-<version>-win64.zip` on releases: MSVC x64 Release smg + Corrade/Magnum/plugins
   with vcpkg's SDL2 and runtime DLLs (`scripts/package_sdk.ps1`), checked by building
   `test/consumer` against it on a fresh runner (`scripts/check_sdk.ps1`).
+- smg as a subproject (`add_subdirectory` / `FetchContent`): tests, examples and install rules
+  default off; `SMG_INSTALL=ON` installs smg and its deps with the parent's targets. Output dirs
+  are set in smg's scope only, and every enabled Magnum plugin (opt-in ones too) builds as a
+  dependency of `smg`. `scripts/check_subproject.sh` (`test/subproject`) checks this in the new
+  `subproject` CI job.
+- `SMG_CONSUMER_GUI=OFF` drops `test/consumer`'s window tests on headless machines.
+
+### Changed
+
+- `smgConfig.cmake` finds Corrade/Magnum/ImGui through the package's own `share/cmake` modules
+  and `@PACKAGE_INIT@`, so a relocated install of the source-built deps resolves its own prefix.
+- `scripts/check_sdk.sh` runs the `gui` tests on `DISPLAY`/`WAYLAND_DISPLAY` when set, else under
+  `xvfb-run` with Mesa software GL; `SMG_SDK_SKIP_GUI=1` skips them (as the 0.1.0 notes said).
 
 ## [0.1.0] - 2026-11-30
 
@@ -26,9 +39,11 @@ First tagged release.
   - `smg-tools-<version>-linux-x86_64.tar.gz`: relocatable `bin/smg-*` tools with private
     smg/Magnum libraries and plugins (`scripts/package_linux.sh`)
   - `smg-examples-<version>-win64.zip`: the examples plus every DLL and Magnum plugin they load
-  - `smg-<version>-linux-x86_64.tar.gz`: relocatable C++ SDK (headers, shared libs, bundled
-    Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built in `manylinux_2_28`
-    (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`)
+  - `smg-<version>-linux-x86_64.tar.gz`, beside the tools tarball: relocatable dev SDK (headers,
+    shared libs, bundled Corrade/Magnum and plugins, CMake config for `find_package(smg)`), built
+    in `manylinux_2_28`
+    (`scripts/package_sdk.sh`, checked by `scripts/check_sdk.sh`, whose consumer screenshot test
+    needs a display or `xvfb-run`; `SMG_SDK_SKIP_GUI=1` skips it)
   - a `.sha256` file for each, in `sha256sum` format
 - Installable dev package: `cmake --install` writes headers, `libsmg`, bundled Corrade/Magnum and
   `smgConfig.cmake` (`smg::smg`) even with the default FetchContent-built Magnum deps.

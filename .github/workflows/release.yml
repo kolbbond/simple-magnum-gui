@@ -324,7 +324,7 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False
           SDL2-devel freetype-devel mesa-libGL-devel
           libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel
-          xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers
+          xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libGL
 
       - uses: actions/checkout@v4
         with:

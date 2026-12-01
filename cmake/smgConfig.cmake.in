@@ -1,89 +1,72 @@
-get_filename_component(smg_CMAKE_DIR "${CMAKE_CURRENT_LIST_FILE}" PATH)
-include(CMakeFindDependencyMacro)
+@PACKAGE_INIT@
 
-message(STATUS "SMG CONFIG")
-
-# Compute prefix path for finding dependencies
-get_filename_component(_SMG_PREFIX "${smg_CMAKE_DIR}" PATH)  # up from lib/cmake/smg
-get_filename_component(_SMG_PREFIX "${_SMG_PREFIX}" PATH)    # up from lib/cmake
-get_filename_component(_SMG_PREFIX "${_SMG_PREFIX}" PATH)    # up from lib
-
-# Add module paths for finding ImGui and other dependencies
-list(APPEND CMAKE_MODULE_PATH "${smg_CMAKE_DIR}")
-list(APPEND CMAKE_MODULE_PATH "${_SMG_PREFIX}/share/cmake/MagnumIntegration/dependencies")
-
-# SDL (should be included through magnum)
-if(OFF)
-find_dependency(SDL2)
-if(NOT TARGET SDL2)
-    message(STATUS "SDL2 is not target")
-endif()
-
-# OpenGL
-if(NOT TARGET OpenGL)
-    message(STATUS "OpenGL is not target")
-  set(OpenGL_GL_PREFERENCE "GLVND")
-  find_dependency(OpenGL)
-  find_package(OpenGL REQUIRED)
-endif()
-
-endif()
-
-# MagnumIntegration
-if(NOT TARGET MagnumIntegration)
-    message(STATUS "MagnumIntegration is not target")
-    find_dependency(MagnumIntegration)
-    find_dependency(MagnumIntegration REQUIRED ImGui)
-endif()
-
-# Corrade
-if(NOT TARGET Corrade)
-    message(STATUS "Corrade is not target")
-    find_dependency(Corrade)
-    #find_dependency(Corrade REQUIRED Main)
-endif()
-
-# Magnum
-if(NOT TARGET Magnum)
-    message(STATUS "Magnum is not target")
-    set(_SMG_MAGNUM_COMPONENTS
-        GL
-        MeshTools
-        Primitives
-        Shaders
-        Trade
-        Sdl2Application
-        Text
-        MagnumFont
-    )
-    if(@ENABLE_SCENEGRAPH@)
-        list(APPEND _SMG_MAGNUM_COMPONENTS SceneGraph)
+# Corrade/Magnum/MagnumIntegration built from external/ install beside smg, with their Find modules
+# under share/cmake/<pkg>. Prefer those over any system copy: a stray Magnum compiles and links,
+# then mismatches libsmg at runtime.
+set(_smg_saved_module_path "${CMAKE_MODULE_PATH}")
+set(_smg_saved_prefix_path "${CMAKE_PREFIX_PATH}")
+foreach(_smg_pkg IN ITEMS MagnumIntegration Magnum Corrade)
+    if(EXISTS "${PACKAGE_PREFIX_DIR}/share/cmake/${_smg_pkg}")
+        list(INSERT CMAKE_MODULE_PATH 0
+            "${PACKAGE_PREFIX_DIR}/share/cmake/${_smg_pkg}"
+            "${PACKAGE_PREFIX_DIR}/share/cmake/${_smg_pkg}/dependencies")
     endif()
-    find_dependency(Magnum REQUIRED ${_SMG_MAGNUM_COMPONENTS})
-    unset(_SMG_MAGNUM_COMPONENTS)
+endforeach()
+list(INSERT CMAKE_PREFIX_PATH 0 "${PACKAGE_PREFIX_DIR}")
+
+set(_smg_magnum_components GL MeshTools Primitives Shaders Trade Text)
+if(@SMG_PLATFORM_WASM@)
+    list(APPEND _smg_magnum_components EmscriptenApplication)
+else()
+    list(APPEND _smg_magnum_components Sdl2Application)
+endif()
+if(@ENABLE_SCENEGRAPH@)
+    list(APPEND _smg_magnum_components SceneGraph)
 endif()
 
-# find implot?
-#if(NOT TARGET ImPlot)
-#message(STATUS "ImPlot not target, find dependency")
-#find_dependency(ImPlot)
-#endif()
+# plain find_package, not find_dependency: its early return would skip restoring the search paths
+set(_smg_quiet "")
+if(smg_FIND_QUIETLY)
+    set(_smg_quiet QUIET)
+endif()
+set(_smg_deps_found FALSE)
+find_package(Corrade ${_smg_quiet} COMPONENTS Utility)
+if(Corrade_FOUND)
+    # MagnumFont is a plugin smg doesn't link, but downstreams link Magnum::MagnumFont after find_package(smg)
+    find_package(Magnum ${_smg_quiet} COMPONENTS ${_smg_magnum_components} OPTIONAL_COMPONENTS MagnumFont)
+endif()
+if(Corrade_FOUND AND Magnum_FOUND)
+    find_package(MagnumIntegration ${_smg_quiet} COMPONENTS ImGui)
+    set(_smg_deps_found ${MagnumIntegration_FOUND})
+endif()
+set(CMAKE_MODULE_PATH "${_smg_saved_module_path}")
+set(CMAKE_PREFIX_PATH "${_smg_saved_prefix_path}")
+unset(_smg_saved_module_path)
+unset(_smg_saved_prefix_path)
+unset(_smg_magnum_components)
+unset(_smg_quiet)
+unset(_smg_pkg)
 
-# if we are not smg include smg!
-if(NOT TARGET smg)
-    message(STATUS "smg is not target")
-    message(STATUS "ADD SMG TARGETS")
+if(NOT _smg_deps_found)
+    set(smg_FOUND FALSE)
+    set(smg_NOT_FOUND_MESSAGE "smg: Corrade/Magnum/MagnumIntegration (ImGui) not found in ${PACKAGE_PREFIX_DIR} or CMAKE_PREFIX_PATH")
+    unset(_smg_deps_found)
+    return()
+endif()
+unset(_smg_deps_found)
 
-    # include definitions
-    include("${smg_CMAKE_DIR}/smgTargets.cmake")
+if(NOT TARGET smg::smg)
+    include("${CMAKE_CURRENT_LIST_DIR}/smgTargets.cmake")
 
-    # On Linux with GLVND, explicitly link GLX for Sdl2Application
-    if(UNIX AND NOT APPLE)
-        find_package(OpenGL COMPONENTS GLX)
-        if(TARGET OpenGL::GLX AND TARGET smg::smg)
-            set_property(TARGET smg::smg APPEND PROPERTY
-                INTERFACE_LINK_LIBRARIES OpenGL::GLX)
+    # GLVND splits libGL: Sdl2Application needs GLX linked explicitly
+    if(UNIX AND NOT APPLE AND NOT @SMG_PLATFORM_WASM@)
+        find_package(OpenGL QUIET COMPONENTS GLX)
+        if(TARGET OpenGL::GLX)
+            set_property(TARGET smg::smg APPEND PROPERTY INTERFACE_LINK_LIBRARIES OpenGL::GLX)
         endif()
     endif()
 endif()
-set(smg_LIBRARIES smg)
+
+set(smg_LIBRARIES smg::smg)
+
+check_required_components(smg)
