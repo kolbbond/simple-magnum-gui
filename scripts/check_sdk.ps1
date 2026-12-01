@@ -1,5 +1,6 @@
 # Unpack an smg SDK zip somewhere it was never built and build test/consumer against it.
 # usage: scripts/check_sdk.ps1 <smg-*-win64.zip>; needs an MSVC environment (msvc-dev-cmd / vcvars).
+# The gui-labelled tests need an OpenGL context; SMG_SDK_SKIP_GUI=1 skips them (e.g. GPU-less CI runners).
 param([Parameter(Mandatory)][string]$Zip)
 $ErrorActionPreference = 'Stop'
 
@@ -22,8 +23,14 @@ try {
 
     # no RUNPATH on Windows: a consumer puts the SDK's bin on PATH or copies the DLLs
     $env:PATH = "$prefix\bin;$env:PATH"
-    ctest --test-dir "$tmp\build" -C Release --output-on-failure
+    ctest --test-dir "$tmp\build" -C Release -LE gui --output-on-failure
     if ($LASTEXITCODE -ne 0) { throw "ctest exited $LASTEXITCODE" }
+    if ($env:SMG_SDK_SKIP_GUI -eq '1') {
+        Write-Host "check_sdk: SMG_SDK_SKIP_GUI=1, gui tests skipped"
+    } else {
+        ctest --test-dir "$tmp\build" -C Release -L gui --output-on-failure
+        if ($LASTEXITCODE -ne 0) { throw "ctest (gui) exited $LASTEXITCODE" }
+    }
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }

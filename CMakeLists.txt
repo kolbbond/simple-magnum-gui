@@ -22,9 +22,17 @@ else()
     set(SMG_PLATFORM_WASM OFF)
 endif()
 
+# PROJECT_IS_TOP_LEVEL needs CMake 3.21
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(SMG_IS_TOP_LEVEL ON)
+else()
+    set(SMG_IS_TOP_LEVEL OFF)
+endif()
+
 # Options
-option(ENABLE_TESTING "build unit/system tests" ON)
-option(ENABLE_EXAMPLES "build examples" ON)
+option(ENABLE_TESTING "build unit/system tests" ${SMG_IS_TOP_LEVEL})
+option(ENABLE_EXAMPLES "build examples" ${SMG_IS_TOP_LEVEL})
+option(SMG_INSTALL "generate install rules and the smg CMake package" ${SMG_IS_TOP_LEVEL})
 option(ENABLE_IMPLOT3D "build with ImPlot3D" ON)
 option(ENABLE_SCENEGRAPH "build with Magnum SceneGraph for 3D scene management" OFF)
 option(SMG_WITH_IMAGE_IMPORT "Build SpriteSheet::load(path) via Magnum image importers" OFF)
@@ -33,13 +41,13 @@ option(SMG_WITH_IMAGE_IMPORT "Build SpriteSheet::load(path) via Magnum image imp
 # Module path
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${CMAKE_MODULE_PATH})
 
-# Export compile commands for clangd
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_COLOR_DIAGNOSTICS ON)
-
-# Default build type
-if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+# global build policy belongs to the top-level project
+if(SMG_IS_TOP_LEVEL)
+    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+    set(CMAKE_COLOR_DIAGNOSTICS ON)
+    if(NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+    endif()
 endif()
 
 # System-specific settings
@@ -56,11 +64,40 @@ if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
   message(FATAL_ERROR "In-source builds not allowed. Use a separate build directory.")
 endif()
 
-# Output paths
-if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin CACHE PATH "" FORCE)
-    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib CACHE PATH "" FORCE)
-    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib CACHE PATH "" FORCE)
+# Output paths: Magnum finds plugins in magnum/ beside its libraries, so the build tree needs them
+# collected. Each dir is decided alone, so every configure gives the same result; a subproject only
+# fills what the parent left unset, in its own scope, and never writes the parent's cache.
+if(SMG_IS_TOP_LEVEL)
+    if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+        set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin CACHE PATH "")
+    endif()
+    if(NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+        set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "")
+    endif()
+    if(NOT DEFINED CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
+        set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib CACHE PATH "")
+    endif()
+else()
+    if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+        # Windows DLLs resolve beside the exe: the parent should set CMAKE_RUNTIME_OUTPUT_DIRECTORY
+        # to ${CMAKE_BINARY_DIR}/bin (see README), where smg puts its DLLs either way
+        if(WIN32)
+            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        else()
+            set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+        endif()
+    endif()
+    if(NOT DEFINED CMAKE_LIBRARY_OUTPUT_DIRECTORY)
+        # plugins are module libraries: keep them in magnum/ beside the Magnum DLLs
+        if(WIN32)
+            set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+        else()
+            set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+        endif()
+    endif()
+    if(NOT DEFINED CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
+        set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+    endif()
 endif()
 
 # Option to use system-installed dependencies instead of building from source
@@ -89,8 +126,8 @@ else()
     # Build external dependencies (Corrade, Magnum, Magnum-Integration)
     # These have their own install rules and will be installed alongside smg
     # Keep plugin discovery working in build trees on multi-config generators.
-    set(MAGNUM_PLUGINS_DEBUG_DIR "${CMAKE_BINARY_DIR}/bin/magnum-d" CACHE PATH "" FORCE)
-    set(MAGNUM_PLUGINS_RELEASE_DIR "${CMAKE_BINARY_DIR}/bin/magnum" CACHE PATH "" FORCE)
+    set(MAGNUM_PLUGINS_DEBUG_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/magnum-d" CACHE PATH "" FORCE)
+    set(MAGNUM_PLUGINS_RELEASE_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/magnum" CACHE PATH "" FORCE)
     add_subdirectory(external)
 endif()
 
@@ -240,7 +277,7 @@ target_include_directories(smg
         $<INSTALL_INTERFACE:include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${SMG_IMPLOT_DIR}>
-        $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
+        $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -267,8 +304,8 @@ endif()
 target_include_directories(smg PRIVATE $<BUILD_INTERFACE:${SMG_IMGUIFILEDIALOG_DIR}>)
 
 # Optional PNG loading: AnyImageImporter + StbImageImporter are runtime-loadable
-# Magnum plugins (not link targets), so we just ensure they are built and tell
-# SpriteSheet::load where to find them. PluginManager comes in via Magnum::Trade.
+# Magnum plugins (not link targets), so we just ensure they are built. Magnum finds
+# them relative to its own library, in the build tree and an installed prefix alike.
 if(SMG_WITH_IMAGE_IMPORT)
     if(USE_SYSTEM_MAGNUM)
         find_package(Magnum REQUIRED AnyImageImporter)
@@ -277,10 +314,13 @@ if(SMG_WITH_IMAGE_IMPORT)
         add_dependencies(smg AnyImageImporter StbImageImporter)
     endif()
     target_compile_definitions(smg PUBLIC SMG_WITH_IMAGE_IMPORT)
-    # runtime plugin dir: used only by SpriteSheet.cpp, and it's a build-tree path
-    # that must never leak into the installed interface -> keep it PRIVATE
-    target_compile_definitions(smg PRIVATE
-        SMG_IMPORTER_DIR="${CMAKE_BINARY_DIR}/lib/magnum/importers")
+endif()
+
+# vendored deps outside ALL (see external/CMakeLists.txt): pull in the plugins nothing links
+if(NOT USE_SYSTEM_MAGNUM AND NOT SMG_INSTALL)
+    if(SMG_VENDORED_PLUGINS)
+        add_dependencies(smg ${SMG_VENDORED_PLUGINS})
+    endif()
 endif()
 
 # Public headers require C++17; propagate it to consumers via the exported interface
@@ -300,11 +340,11 @@ endif()
 # Configure headers
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/cmake/smg.hh.in
-    ${CMAKE_BINARY_DIR}/include/smg.hh
+    ${PROJECT_BINARY_DIR}/include/smg.hh
 )
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.hh.in
-    ${CMAKE_BINARY_DIR}/include/version.hh
+    ${PROJECT_BINARY_DIR}/include/version.hh
 )
 
 # Tests
@@ -318,112 +358,125 @@ if(ENABLE_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-# Installation
-set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/smg)
+# Installation (a subproject leaves packaging to its parent)
+if(SMG_INSTALL)
+    set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/smg)
 
-# Install the library target
-# When building dependencies from source, we can't export targets that reference
-# non-exported dependency targets. Only create export set with system packages.
-if(USE_SYSTEM_MAGNUM)
-    install(TARGETS smg
-        EXPORT smg-targets
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
-    set_target_properties(smg PROPERTIES EXPORT_NAME smg)
-else()
-    install(TARGETS smg
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
-endif()
+    # Install the library target
+    # When building dependencies from source, we can't export targets that reference
+    # non-exported dependency targets. Only create export set with system packages.
+    if(USE_SYSTEM_MAGNUM)
+        install(TARGETS smg
+            EXPORT smg-targets
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        )
+        set_target_properties(smg PROPERTIES EXPORT_NAME smg)
+    else()
+        install(TARGETS smg
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}/smg
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        )
+    endif()
 
-# Install headers (always)
-install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg)
-install(FILES
-    ${CMAKE_BINARY_DIR}/include/version.hh
-    ${CMAKE_BINARY_DIR}/include/smg.hh
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg
-)
-install(FILES ${SMG_IMPLOT_DIR}/implot.h
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg
-)
-
-install(DIRECTORY ${SMG_BLOOM_DIR}/include/
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg/bloom
-)
-
-if(ENABLE_IMPLOT3D)
-    install(FILES ${SMG_IMPLOT3D_DIR}/implot3d.h
+    # Install headers (always)
+    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg)
+    install(FILES
+        ${PROJECT_BINARY_DIR}/include/version.hh
+        ${PROJECT_BINARY_DIR}/include/smg.hh
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg
     )
-endif()
-
-# Generate and install config files (always)
-include(CMakePackageConfigHelpers)
-write_basic_package_version_file(
-    ${CMAKE_CURRENT_BINARY_DIR}/smgConfigVersion.cmake
-    VERSION ${PROJECT_VERSION}
-    COMPATIBILITY AnyNewerVersion
-)
-
-configure_package_config_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/smgConfig.cmake.in
-    ${CMAKE_CURRENT_BINARY_DIR}/smgConfig.cmake
-    INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
-    PATH_VARS CMAKE_INSTALL_INCLUDEDIR CMAKE_INSTALL_LIBDIR
-)
-
-install(FILES
-    ${CMAKE_CURRENT_BINARY_DIR}/smgConfig.cmake
-    ${CMAKE_CURRENT_BINARY_DIR}/smgConfigVersion.cmake
-    DESTINATION ${INSTALL_CONFIGDIR}
-)
-
-# Export targets
-if(USE_SYSTEM_MAGNUM)
-    # Use CMake's export mechanism when deps are imported targets
-    install(EXPORT smg-targets
-        FILE smgTargets.cmake
-        NAMESPACE smg::
-        DESTINATION ${INSTALL_CONFIGDIR}
+    install(FILES ${SMG_IMPLOT_DIR}/implot.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg
     )
 
-    export(EXPORT smg-targets
-        FILE ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
+    install(DIRECTORY ${SMG_BLOOM_DIR}/include/
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg/bloom
     )
-else()
-    # Use manual template when building deps from source
-    # (CMake export doesn't work with add_subdirectory targets)
 
-    # Propagate the PUBLIC compile definitions/features the library was built with
-    # so installed consumers compile the *same* class layout. ScenePanel's members
-    # depend on SMG_WITH_BLOOM etc.; without these an installed consumer (goose)
-    # would compile a different sizeof(ScenePanel) than libsmg -> silent ABI break.
-    # Read straight off the target so this can't drift out of sync with the options.
-    get_target_property(_SMG_EXPORT_DEFS smg INTERFACE_COMPILE_DEFINITIONS)
-    if(NOT _SMG_EXPORT_DEFS)
-        set(_SMG_EXPORT_DEFS "")
-    endif()
-    get_target_property(_SMG_EXPORT_FEATURES smg INTERFACE_COMPILE_FEATURES)
-    if(NOT _SMG_EXPORT_FEATURES)
-        set(_SMG_EXPORT_FEATURES "")
+    if(ENABLE_IMPLOT3D)
+        install(FILES ${SMG_IMPLOT3D_DIR}/implot3d.h
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/smg
+        )
     endif()
 
-    configure_file(
-        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/smgTargets.cmake.in
-        ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
-        @ONLY
+    # Generate and install config files (always)
+    include(CMakePackageConfigHelpers)
+    write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/smgConfigVersion.cmake
+        VERSION ${PROJECT_VERSION}
+        COMPATIBILITY AnyNewerVersion
     )
-    unset(_SMG_EXPORT_DEFS)
-    unset(_SMG_EXPORT_FEATURES)
+
+    configure_package_config_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/smgConfig.cmake.in
+        ${CMAKE_CURRENT_BINARY_DIR}/smgConfig.cmake
+        INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
+        PATH_VARS CMAKE_INSTALL_INCLUDEDIR CMAKE_INSTALL_LIBDIR
+    )
 
     install(FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/smgConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/smgConfigVersion.cmake
         DESTINATION ${INSTALL_CONFIGDIR}
     )
+
+    # Export targets
+    if(USE_SYSTEM_MAGNUM)
+        # Use CMake's export mechanism when deps are imported targets
+        install(EXPORT smg-targets
+            FILE smgTargets.cmake
+            NAMESPACE smg::
+            DESTINATION ${INSTALL_CONFIGDIR}
+        )
+
+        export(EXPORT smg-targets
+            FILE ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
+        )
+    else()
+        # Use manual template when building deps from source
+        # (CMake export doesn't work with add_subdirectory targets)
+
+        # Propagate the PUBLIC compile definitions/features the library was built with
+        # so installed consumers compile the *same* class layout. ScenePanel's members
+        # depend on SMG_WITH_BLOOM etc.; without these an installed consumer (goose)
+        # would compile a different sizeof(ScenePanel) than libsmg -> silent ABI break.
+        # Read straight off the target so this can't drift out of sync with the options.
+        get_target_property(_SMG_EXPORT_DEFS smg INTERFACE_COMPILE_DEFINITIONS)
+        if(NOT _SMG_EXPORT_DEFS)
+            set(_SMG_EXPORT_DEFS "")
+        endif()
+        get_target_property(_SMG_EXPORT_FEATURES smg INTERFACE_COMPILE_FEATURES)
+        if(NOT _SMG_EXPORT_FEATURES)
+            set(_SMG_EXPORT_FEATURES "")
+        endif()
+        get_target_property(_SMG_EXPORT_LIBS smg INTERFACE_LINK_LIBRARIES)
+        if(NOT _SMG_EXPORT_LIBS)
+            set(_SMG_EXPORT_LIBS "")
+        endif()
+        get_target_property(_SMG_LIBRARY_TYPE smg TYPE)
+        string(REPLACE "_LIBRARY" "" _SMG_LIBRARY_TYPE "${_SMG_LIBRARY_TYPE}")
+        # GNUInstallDirs may nest LIBDIR (lib/x86_64-linux-gnu), so climb as many levels as it has
+        file(RELATIVE_PATH _SMG_CONFIG_TO_PREFIX "/_/${INSTALL_CONFIGDIR}" "/_")
+
+        configure_file(
+            ${CMAKE_CURRENT_SOURCE_DIR}/cmake/smgTargets.cmake.in
+            ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
+            @ONLY
+        )
+        unset(_SMG_EXPORT_DEFS)
+        unset(_SMG_EXPORT_FEATURES)
+        unset(_SMG_EXPORT_LIBS)
+        unset(_SMG_LIBRARY_TYPE)
+        unset(_SMG_CONFIG_TO_PREFIX)
+
+        install(FILES
+            ${CMAKE_CURRENT_BINARY_DIR}/smgTargets.cmake
+            DESTINATION ${INSTALL_CONFIGDIR}
+        )
+    endif()
 endif()
 
 # Summary
@@ -447,7 +500,7 @@ if(WIN32 AND TARGET SDL2::SDL2)
 endif()
 
 # standalone examples package (cpack)
-if(ENABLE_EXAMPLES AND NOT SMG_PLATFORM_WASM)
+if(SMG_INSTALL AND ENABLE_EXAMPLES AND NOT SMG_PLATFORM_WASM)
     include(PackageExamples)
     include(InstallTools)
 endif()

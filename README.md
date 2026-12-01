@@ -112,7 +112,9 @@ build against it. Don't mix it with another Magnum/Corrade in the same build, an
 
 `scripts/package_sdk.sh <build-dir> <out-dir>` builds the tarball from any build tree;
 `scripts/check_sdk.sh <tarball | prefix-dir>` builds and runs `test/consumer` against an
-unpacked tarball or an installed prefix.
+unpacked tarball or an installed prefix. Its `gui` tests open a window: they use `DISPLAY`/`WAYLAND_DISPLAY`
+when set, else `xvfb-run` (plus Mesa's software GL), and fail if neither exists unless
+`SMG_SDK_SKIP_GUI=1`.
 
 ### Install as a CMake package
 
@@ -147,6 +149,20 @@ cmake --build build
 `test/consumer` is the reference consumer: ctest label `unit` runs without a display, `gui` does
 the hidden screenshot run (`xvfb-run -a ctest -L gui` on a headless box).
 `scripts/check_sdk.sh ~/.local/opt/smg` builds and runs both against an installed prefix.
+
+### Using smg as a subproject
+
+Via `add_subdirectory` or `FetchContent` the same `smg::smg` target exists;
+tests, examples and smg's install rules default off there (`ENABLE_TESTING`,
+`ENABLE_EXAMPLES`, `SMG_INSTALL`). A parent that wants smg and its deps in its own install sets
+`-DSMG_INSTALL=ON`. The vendored deps stay out of `ALL`, but every Magnum plugin that's enabled,
+opt-in ones included (`-DMAGNUM_WITH_FREETYPEFONT=ON`), builds as a dependency of `smg`.
+Output dirs the parent leaves unset are set in smg's scope only, never in the parent's cache, so
+every configure gives the same layout. On Windows the runtime dir defaults to
+`${CMAKE_BINARY_DIR}/bin` and module libraries (plugins) go there too, beside the Magnum DLLs; set
+`CMAKE_RUNTIME_OUTPUT_DIRECTORY` to that dir in the parent so its exes find the DLLs.
+`scripts/check_subproject.sh` builds `test/subproject` that way (no display needed) and checks that
+output dirs survive a reconfigure, opt-in plugins (FreeTypeFont) build, and nothing installs.
 
 ### Prebuilt SDK (Windows)
 

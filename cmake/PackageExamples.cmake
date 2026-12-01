@@ -55,10 +55,10 @@ if(MSVC)
     endif()
 endif()
 configure_file(${CMAKE_CURRENT_LIST_DIR}/deploy_examples.cmake.in
-    ${CMAKE_BINARY_DIR}/deploy_examples.cmake.gen @ONLY)
-file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/deploy_examples-$<CONFIG>.cmake
-    INPUT ${CMAKE_BINARY_DIR}/deploy_examples.cmake.gen)
-install(SCRIPT ${CMAKE_BINARY_DIR}/deploy_examples-$<CONFIG>.cmake COMPONENT examples)
+    ${PROJECT_BINARY_DIR}/deploy_examples.cmake.gen @ONLY)
+file(GENERATE OUTPUT ${PROJECT_BINARY_DIR}/deploy_examples-$<CONFIG>.cmake
+    INPUT ${PROJECT_BINARY_DIR}/deploy_examples.cmake.gen)
+install(SCRIPT ${PROJECT_BINARY_DIR}/deploy_examples-$<CONFIG>.cmake COMPONENT examples)
 
 # MSVC runtime, so it runs without the VC++ redistributable installed
 if(MSVC)
@@ -81,7 +81,7 @@ set(SMG_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "version in the exampl
 string(REGEX REPLACE "^v" "" _smg_pkg_version "${SMG_PACKAGE_VERSION}")
 set(CPACK_PACKAGE_VERSION "${_smg_pkg_version}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "smg-examples")
-set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
+set(CPACK_PACKAGE_DIRECTORY "${PROJECT_BINARY_DIR}/package")
 set(CPACK_COMPONENTS_ALL examples)
 set(CPACK_ARCHIVE_COMPONENT_INSTALL ON) # else the zip ignores CPACK_COMPONENTS_ALL
 set(CPACK_COMPONENTS_GROUPING ALL_COMPONENTS_IN_ONE)
