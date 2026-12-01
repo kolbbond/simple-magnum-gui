@@ -10,6 +10,12 @@ their `.sha256` files; that section becomes the release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Windows SDK `smg-<version>-win64.zip` on releases: MSVC x64 Release smg + Corrade/Magnum/plugins
+  with vcpkg's SDL2 and runtime DLLs (`scripts/package_sdk.ps1`), checked by building
+  `test/consumer` against it on a fresh runner (`scripts/check_sdk.ps1`).
+
 ## [0.1.0] - 2026-11-30
 
 First tagged release.

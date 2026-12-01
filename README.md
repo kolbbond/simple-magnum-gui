@@ -113,6 +113,19 @@ build against it. Don't mix it with another Magnum/Corrade in the same build, an
 `scripts/package_sdk.sh <build-dir> <out-dir>` builds the tarball from any build tree;
 `scripts/check_sdk.sh <tarball>` checks it from a fresh path.
 
+### Prebuilt SDK (Windows)
+
+`smg-<ver>-win64.zip`: MSVC x64 Release build of smg + Corrade/Magnum/plugins, plus vcpkg's SDL2
+(headers, import lib, DLL) and every runtime DLL, so only MSVC and CMake are needed:
+```powershell
+cmake -B build -DCMAKE_PREFIX_PATH=C:/path/to/smg-<ver>-win64   # then find_package(smg)
+```
+
+Release only: build consumers in Release or RelWithDebInfo, since the debug CRT (`/MDd`) doesn't mix
+with it. Put the SDK's `bin` on `PATH`, or copy its DLLs and `bin/magnum` next to your exe;
+plugins load from `magnum/` beside the Magnum DLLs. `scripts/package_sdk.ps1` and
+`scripts/check_sdk.ps1` are the Windows counterparts of the scripts above.
+
 ### Windows
 
 Use vcpkg (classic mode) for SDL2/Freetype/libjpeg-turbo:

@@ -394,8 +394,103 @@ jobs:
       - name: Check relocated SDK
         run: scripts/check_sdk.sh dist/smg-*.tar.gz
 
+  # MSVC x64 Release SDK: smg + Corrade/Magnum + plugins, plus vcpkg's SDL2 (headers, lib, DLL) and every
+  # runtime DLL, so a consumer needs only MSVC and CMake
+  sdk-windows:
+    runs-on: windows-latest
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: vcpkg cache
+        uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ runner.os }}-sdl2-freetype-libjpeg-turbo-${{ hashFiles('CMakePresets.json') }}
+          restore-keys: vcpkg-${{ runner.os }}-sdl2-freetype-libjpeg-turbo-
+
+      - name: vcpkg install
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install sdl2 freetype libjpeg-turbo --triplet x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # see the windows job: msvc-dev-cmd repoints VCPKG_ROOT at Visual Studio's manifest-only vcpkg
+      - name: Restore runner vcpkg
+        shell: pwsh
+        run: |
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib `
+            -DBUILD_SHARED_LIBS=ON -DENABLE_TESTING=OFF -DENABLE_EXAMPLES=OFF `
+            -DMAGNUM_WITH_FREETYPEFONT=ON -DMAGNUM_WITH_MAGNUMFONT=ON `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Tag matches project version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' build/CMakeCache.txt)
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME != PROJECT_VERSION $version"
+            exit 1
+          fi
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Package
+        shell: pwsh
+        run: scripts/package_sdk.ps1 build dist "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smg-sdk-win64
+          path: |
+            dist/smg-*-win64.zip
+            dist/smg-*-win64.zip.sha256
+          if-no-files-found: error
+
+  # a fresh runner with no build tree and no vcpkg toolchain: only the zip's own SDL2 and DLLs resolve
+  sdk-windows-consumer:
+    needs: sdk-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: smg-sdk-win64
+          path: dist
+
+      - name: Verify checksum
+        working-directory: dist
+        shell: bash
+        run: sha256sum -c smg-*-win64.zip.sha256
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Check relocated SDK
+        shell: pwsh
+        run: scripts/check_sdk.ps1 (Get-Item dist/smg-*-win64.zip).FullName
+
   release:
-    needs: [linux, linux-smoke, windows, windows-smoke, sdk-linux, sdk-consumer]
+    needs: [linux, linux-smoke, windows, windows-smoke, sdk-linux, sdk-consumer, sdk-windows, sdk-windows-consumer]
     # a dispatch on a tag ref must not publish
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
