@@ -10,6 +10,7 @@
 #include <Magnum/GL/Framebuffer.h>
 #include <Magnum/GL/Renderbuffer.h>
 #include <Magnum/GL/Texture.h>
+#include <Magnum/Math/Range.h>
 #include <Magnum/Magnum.h>
 #include <Magnum/Math/Color.h>
 #include <Magnum/Math/Matrix4.h>
@@ -98,6 +99,8 @@ public:
     [[nodiscard]] const SectionPlane& section() const { return _section; }
     void fit();
     [[nodiscard]] Bounds scene_bounds() const; // world AABB of visible objects + sprites
+    // where the scene image was last drawn, ImGui screen coordinates (y down); for overlays and cropped screenshots
+    [[nodiscard]] Magnum::Range2D image_rect() const { return Magnum::Range2D::fromSize(_image_min, Magnum::Vector2{ _fbo_size }); }
 
     // bloom is a desktop-only post-pass; these are always callable and simply
     // have no visual effect where it is unavailable

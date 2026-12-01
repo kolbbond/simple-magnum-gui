@@ -26,6 +26,7 @@
 #include <Magnum/GL/Renderer.h>
 #include <Magnum/ImGuiIntegration/Context.hpp>
 #include <Magnum/Math/Color.h>
+#include <Magnum/Math/Range.h>
 #include <Magnum/Math/Vector2.h>
 #include <Magnum/Shaders/VertexColorGL.h>
 #include <Magnum/Image.h>
@@ -114,6 +115,7 @@ protected:
     Corrade::Containers::Optional<Magnum::GL::Framebuffer> _offscreen;
     std::string _shot_path;
     bool _shot_with_ui = true;
+    Magnum::Range2D _shot_region;
     std::string _cli_shot;
     std::string _record_dir;
     int _record_every = 1;
@@ -151,12 +153,15 @@ public:
     // capture: screenshot() is taken at the end of the current frame (with_ui = false leaves out
     // the ImGui layer); recording writes dir/frame_00000.png every `every` frames until stopped.
     // `--smg-screenshot out.png` (on the last of `--smg-frames`, default 60) and `--smg-record dir`
-    void screenshot(const std::string& path, bool with_ui = true);
+    // `region` crops to a rect in ImGui coordinates (top-left origin), e.g. one window's content; empty = all
+    void screenshot(const std::string& path, bool with_ui = true, const Magnum::Range2D& region = {});
     void start_recording(const std::string& dir, int every = 1, bool with_ui = true);
     void stop_recording() { _record_dir.clear(); }
     [[nodiscard]] bool recording() const { return !_record_dir.empty(); }
     // the main framebuffer now, RGBA8; alpha is forced opaque unless the window is transparent
     Magnum::Image2D grab();
+    // `region` in framebuffer pixels (bottom-left origin)
+    Magnum::Image2D grab(const Magnum::Range2Di& region);
 
     // seconds since the previous frame (0 on the first frame, spike-clamped)
     [[nodiscard]] float dt() const { return _dt; }
