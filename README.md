@@ -33,17 +33,17 @@ Prebuilt tools and examples are on [GitHub Releases](https://github.com/kolbbond
 **Linux** (x86_64; built on Ubuntu 22.04, so glibc 2.35 or newer — Ubuntu 22.04+, Debian 12+, current
 Arch/Fedora; needs `libgl1 libopengl0 libsdl2-2.0-0 libwayland-client0` or your distro's equivalents):
 ```bash
-sha256sum -c smg-tools-0.1.0-linux-x86_64.tar.gz.sha256
-tar xf smg-tools-0.1.0-linux-x86_64.tar.gz
-./smg-tools-0.1.0-linux-x86_64/bin/smg-fview         # runs in place
-cp -a smg-tools-0.1.0-linux-x86_64/. ~/.local/        # or install: smg-fview, smg-csvplot, ... on PATH
+sha256sum -c smg-tools-0.2.0-linux-x86_64.tar.gz.sha256
+tar xf smg-tools-0.2.0-linux-x86_64.tar.gz
+./smg-tools-0.2.0-linux-x86_64/bin/smg-fview         # runs in place
+cp -a smg-tools-0.2.0-linux-x86_64/. ~/.local/        # or install: smg-fview, smg-csvplot, ... on PATH
 ```
 
 **Windows** (x64; needs an OpenGL 3.3 driver):
 ```powershell
-(Get-FileHash smg-examples-0.1.0-win64.zip -Algorithm SHA256).Hash   # compare with the .sha256
-Expand-Archive smg-examples-0.1.0-win64.zip .
-.\smg-examples-0.1.0-win64\bin\scene_panel.exe
+(Get-FileHash smg-examples-0.2.0-win64.zip -Algorithm SHA256).Hash   # compare with the .sha256
+Expand-Archive smg-examples-0.2.0-win64.zip .
+.\smg-examples-0.2.0-win64\bin\scene_panel.exe
 ```
 
 **Arch**: `cd packaging/arch && makepkg -si` installs `smg-tools-bin` from the release tarball, pulling in
@@ -98,7 +98,7 @@ export LD_LIBRARY_PATH=/path/to/simple-magnum-gui/.deps/usr/lib:${LD_LIBRARY_PAT
 Each `v*` release attaches a relocatable dev SDK tarball (smg + Corrade/Magnum/plugins, CMake
 config) beside the tools tarball, built in `manylinux_2_28` (runs on glibc ≥ 2.28):
 ```bash
-ver=0.1.0
+ver=0.2.0
 curl -LO https://github.com/kolbbond/simple-magnum-gui/releases/download/v$ver/smg-$ver-linux-x86_64.tar.gz
 tar -xzf smg-$ver-linux-x86_64.tar.gz
 cmake -B build -DCMAKE_PREFIX_PATH=$PWD/smg-$ver-linux-x86_64   # then find_package(smg)
