@@ -9,11 +9,10 @@ Give `simple-magnum-gui` a generic, domain-free 3D rendering foundation aimed at
 gamedev-style use: meshes, primitives, an orbit camera, and Phong lighting,
 rendered into an embeddable ImGui widget.
 
-This is a port of the reusable gamedev parts of the sibling project
-`goose-gui` (its `ScenePanel`, `Mesher`, `Mesh`, camera/orbit controls, Phong
-lighting, axes gizmo), stripped of goose's EM/FEM domain coupling (`rat::`,
-Armadillo, coil networks) and with the gap goose never filled — built-in
-primitive generation — added on top.
+This is a port of the reusable gamedev parts of an earlier in-house viewer
+(its `ScenePanel`, `Mesher`, `Mesh`, camera/orbit controls, Phong lighting, axes
+gizmo), stripped of its domain-specific coupling and with the gap it never
+filled — built-in primitive generation — added on top.
 
 It is the **foundation slice**. Picking, gizmos, materials, textures, multiple
 lights, model loading, and a SceneGraph are explicitly deferred to follow-up
@@ -21,8 +20,7 @@ slices that build on this.
 
 ## Background: what we are porting from
 
-`goose-gui` (`/home/ohr4/programs/cxx/goose/goose-gui`) already implements, but
-entangled with its domain:
+The earlier viewer already implements, but entangled with its domain:
 
 - `ScenePanel` — self-contained 3D viewport embedded in an ImGui window via
   render-to-texture (FBO + MSAA resolve).
@@ -33,7 +31,7 @@ entangled with its domain:
   specular/shininess).
 - Axes gizmo — scale-aware XYZ lines.
 
-What goose lacks and we add: **primitive generators** (cube/sphere/plane/grid)
+What it lacks and we add: **primitive generators** (cube/sphere/plane/grid)
 wrapping `Magnum::Primitives`.
 
 `simple-magnum-gui` today: subclass `GuiBase` (a `Magnum::Platform::Application`),
@@ -54,12 +52,12 @@ Internally `draw()`:
    `Magnum::ImGuiIntegration::image`;
 3. handles camera input when the image is hovered, read from ImGui IO.
 
-v1 redraws every frame (simpler than goose's on-demand `_needs_redraw`); on-demand
+v1 redraws every frame (simpler than an on-demand `_needs_redraw` flag); on-demand
 redraw is a later optimization.
 
 ## Scene model (retained)
 
-Two layers, mirroring goose but domain-free:
+Two layers, domain-free:
 
 - `smg::Mesh` — thin wrapper owning a `GL::Mesh` built once from vertices +
   indices, with a `MeshPrimitive` (Points/Lines/Triangles). A GPU resource,
@@ -75,7 +73,7 @@ API surface:
 - `clear()`
 - mutate an object's `transform` / `color` / flags via its handle
 
-No SceneGraph — raw `Matrix4` transforms per object, like goose.
+No SceneGraph — raw `Matrix4` transforms per object.
 
 ## Primitives
 
@@ -86,24 +84,24 @@ No SceneGraph — raw `Matrix4` transforms per object, like goose.
 - `sphere()` — `Primitives::icosphereSolid(subdivisions)`
 - `plane()` — `Primitives::planeSolid`
 - `grid()` — ground grid lines (`Primitives::grid3DWireframe` or hand-built lines)
-- `axes()` — XYZ colored lines (ported from goose `create_axes_mesh`)
+- `axes()` — XYZ colored lines
 
 ## Camera + input
 
 `smg::Camera`: orbit/pan/zoom around a pivot, perspective projection.
 
-- **Auto-center + auto-fit** on the scene AABB (port goose's fit math:
+- **Auto-center + auto-fit** on the scene AABB (fit math:
   `distance = model_scale / (2 * tan(fov/2))`).
 - Mouse, only when the panel image is hovered (ImGui IO): LMB = orbit (pivot-aware
   rotation), MMB = pan (scaled by model size), RMB / scroll = zoom.
 - Configurable FOV, near/far.
-- **Up-axis: Y-up default** (gamedev convention), settable to Z-up. This is the
-  one convention flipped relative to goose (which is Z-up).
+- **Up-axis: Y-up default** (gamedev convention), settable to Z-up. Many CAD-style
+  viewers are Z-up.
 
 ## Lighting + shaders
 
 - Single global Phong light with a `LightProperties` / material struct
-  (ambient/diffuse/specular/shininess) ported from goose. Per-object base
+  (ambient/diffuse/specular/shininess). Per-object base
   `Color3`.
 - Shaders are Magnum built-ins, no custom GLSL:
   - `PhongGL` — lit solids (with `Flag::VertexColor` where per-vertex color is used)
@@ -112,7 +110,7 @@ No SceneGraph — raw `Matrix4` transforms per object, like goose.
 
 ## Rendering
 
-Render-to-texture with a depth attachment, MSAA + resolve (goose's FBO pattern:
+Render-to-texture with a depth attachment, MSAA + resolve (FBO pattern:
 multisampled renderbuffers → blit-resolve into the display texture → mipmap).
 Depth test + back-face culling enabled for the 3D pass; restored after. Desktop
 is the primary target.

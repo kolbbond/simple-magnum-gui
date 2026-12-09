@@ -1,6 +1,6 @@
-# smg roadmap: library features beyond smg-desk
+# smg roadmap: library features beyond desk
 
-Surveyed 2026-11-07 (read-only). It covers the public API, all examples, CI, packaging and plans. No GitHub issues were open. smg-desk, X11 click-through and the dependency bump are tracked in `../plans/2026-11-07-smg-desk.md` and are not repeated here.
+Surveyed 2026-11-07 (read-only). It covers the public API, all examples, CI, packaging and plans. No GitHub issues were open. desk, X11 click-through and the dependency bump are tracked in `../plans/2026-11-07-desk-panel.md` and are not repeated here.
 
 The theme: the examples (files, fview, csvplot, diskusage, sysinfo, overlay, visualizer) have outgrown the library. Each re-implements the same plumbing, so the biggest wins move that plumbing into smg.
 
@@ -17,7 +17,7 @@ The theme: the examples (files, fview, csvplot, diskusage, sysinfo, overlay, vis
 ## Library API
 
 - **Drag-and-drop:** `gui.on_drop(fn)` / `dropped()`. csvplot subclasses GuiBase just to catch `SDL_DROPFILE` (csvplot.cpp:496). S
-- **Fonts and themes:** `gui.font(Font::Mono)`, `GuiConfig::font_size`, `smg::apply_theme()`. Six fonts load at a fixed 18 px into protected `_fonts`, and the style is hard-coded (GuiBase.cpp:160-200). smg-desk's style becomes one theme among several. Do this **after** the ImGui 1.92 integration bump, which changes font handling. S/M
+- **Fonts and themes:** `gui.font(Font::Mono)`, `GuiConfig::font_size`, `smg::apply_theme()`. Six fonts load at a fixed 18 px into protected `_fonts`, and the style is hard-coded (GuiBase.cpp:160-200). desk's style becomes one theme among several. Do this **after** the ImGui 1.92 integration bump, which changes font handling. S/M
 - **`smg::fullscreen_window(id)`:** replaces the viewport-sized host-window block copied into 7 examples. S
 - **`smg::clipboard`:** `set_image` / `get_image` / `files`, promoted from about 500 lines in fview.cpp:587-1068 (Win32 / wl-copy / PowerShell). M
 
@@ -49,5 +49,5 @@ The theme: the examples (files, fview, csvplot, diskusage, sysinfo, overlay, vis
 ## Suggested sequencing
 
 1. **Do now; they don't depend on the dependency bump:** the first five, then BackgroundJob and Csv/FileWatch.
-2. **The dependency bump (smg-desk plan, phase 6) is deferred** until the current pinned versions are solid, and may not happen. If it does, it comes before the font/theme API and any new ImPlot-heavy widgets, so they're written against ImGui 1.92 dynamic fonts and `ImPlotSpec` once. Until then, keep new plotting code on the pinned ImPlot API and keep the font work small.
+2. **The dependency bump (desk plan, phase 6) is deferred** until the current pinned versions are solid, and may not happen. If it does, it comes before the font/theme API and any new ImPlot-heavy widgets, so they're written against ImGui 1.92 dynamic fonts and `ImPlotSpec` once. Until then, keep new plotting code on the pinned ImPlot API and keep the font work small.
 3. **Windows CI before** moving more Win32 code (clipboard) into the library.
