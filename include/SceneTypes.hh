@@ -36,7 +36,7 @@ struct Bounds {
 // AABB enclosing b under m -- all 8 corners, since rotation tilts the box
 [[nodiscard]] Bounds transformed(const Bounds& b, const Magnum::Matrix4& m);
 
-// single Phong light + material defaults (ported from goose-gui)
+// single Phong light + material defaults
 struct LightProperties {
     Magnum::Color3 ambient{ 0.6f, 0.6f, 0.6f };
     Magnum::Color3 diffuse{ 1.0f, 1.0f, 1.0f };

@@ -441,7 +441,7 @@ if(SMG_INSTALL)
 
         # Propagate the PUBLIC compile definitions/features the library was built with
         # so installed consumers compile the *same* class layout. ScenePanel's members
-        # depend on SMG_WITH_BLOOM etc.; without these an installed consumer (goose)
+        # depend on SMG_WITH_BLOOM etc.; without these an installed consumer
         # would compile a different sizeof(ScenePanel) than libsmg -> silent ABI break.
         # Read straight off the target so this can't drift out of sync with the options.
         get_target_property(_SMG_EXPORT_DEFS smg INTERFACE_COMPILE_DEFINITIONS)

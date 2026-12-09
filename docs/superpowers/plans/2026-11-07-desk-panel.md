@@ -1,13 +1,13 @@
-# smg-desk: Desktop Data Layer Plan
+# desk: Desktop Data Layer Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Show live system data on the desktop, built from smg. `smg-desk` is a compact panel of sparklines, gauges and text that runs as a floating click-through overlay and, in a later phase, on the Wayland *background* layer, between the wallpaper and the windows. It replaces the stow `shud` desktop HUD (`defcon/hypr-config/desktop-hud.ini`). smg becomes the single source for this kind of app: `smg-sysinfo` and `smg-desk` read the same data module.
+**Goal:** Show live system data on the desktop, built from smg. `desk` is a compact panel of sparklines, gauges and text that runs as a floating click-through overlay and, in a later phase, on the Wayland *background* layer, between the wallpaper and the windows. It replaces an older standalone desktop HUD. smg becomes the single source for this kind of app: `smg-sysinfo` and `desk` read the same data module.
 
 **Architecture:** There are three layers, and each one is useful on its own.
 
 ```
-  smg-desk (examples/desk.cpp)        config file -> panels; --layer, --output
+  desk (examples/desk.cpp)            config file -> panels; --layer, --output
      |
   smg::sys  (include/Sys.hh)          samplers + history; shared with smg-sysinfo
      |
@@ -20,8 +20,8 @@
 **Prior art to reuse:**
 - `examples/sysinfo.cpp`: the samplers (`Monitor`, `Snapshot`, `ProcessSampler`, history).
 - `examples/overlay.cpp`: the transparent, click-through, SIGUSR1-toggle pattern.
-- `kolbbond/shud` (private, archived at `~/archive/src-bak/shud`): `src/wayland_window.cpp` and `protocols/wlr-layer-shell-unstable-v1.xml`, plus its `wayland-scanner` CMake recipe. Today it uses `ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY`. The background layer is a one-enum change.
-- `kolbbond/stow`: `shud`'s ini dashboard (`[grid]` / `[cell]`, `cmd` sources) as the model for the desk config.
+- The older HUD's layer-shell client (`wlr-layer-shell-unstable-v1.xml` plus a `wayland-scanner` CMake recipe). It uses `ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY`; the background layer is a one-enum change.
+- Its ini dashboard (`[grid]` / `[cell]`, `cmd` sources) as the model for the desk config.
 
 ## Global Constraints
 
@@ -49,19 +49,19 @@ Two Linux-specific constraints:
 
 - [x] Move the samplers out of `examples/sysinfo.cpp` into `include/Sys.hh` + `src/Sys.cpp` (`smg::sys::Monitor`, `Snapshot`, `History`). `sysinfo` becomes a pure consumer. Its behaviour stays the same, which the `--print` snapshot output checks.
 - [x] **hwmon:** read temperatures and fans from `/sys/class/hwmon/*/{name,temp*_input,temp*_label,fan*_input}`. No root is needed. Fix the comment at `sysinfo.cpp:3`, which says Linux needs root.
-- [x] **NVML (optional):** `dlopen("libnvidia-ml.so.1")` for per-GPU utilization, temperature, VRAM and power. Build without it, and leave the fields empty when it's absent. estate has two NVIDIA GPUs on the 580xx driver. Linux only for now; Windows (`nvml.dll`) is a follow-up.
+- [x] **NVML (optional):** `dlopen("libnvidia-ml.so.1")` for per-GPU utilization, temperature, VRAM and power. Build without it, and leave the fields empty when it's absent. Linux only for now; Windows (`nvml.dll`) is a follow-up.
 - [x] **Command sources:** `sys::Command{cmd, period}` runs through `popen` on a worker thread and keeps the last stdout, plus a numeric value parsed from it when possible.
 - [x] Unit tests: parse `/proc/stat`, `/proc/meminfo`, `/proc/net/dev` and hwmon from fixtures, plus the history ring.
 
-## Phase 3: `smg-desk` as an overlay
+## Phase 3: `desk` as an overlay
 
 - [ ] **Low-power loop:** add `GuiConfig::redraw_interval` (0 = continuous, the current behaviour). When it's non-zero, `drawEvent` stops calling `redraw()` every frame. A timer and input events wake it instead (`SDL_WaitEventTimeout`).
 - [ ] **Desktop style:** a helper that sets the ImGui style for transparent panels (no window background, outlined text), plus `smg::desk` widgets: sparkline (ImPlot, no axes), gauge, labelled number, text block.
-- [ ] **`examples/desk.cpp` → `smg-desk` tool component**
+- [ ] **`examples/desk.cpp` → `desk` tool component**
   - Flags: `--config`, `--output <monitor>`, `--layer overlay|window`.
   - SIGUSR1 toggles click-through, the same way `overlay` does.
-  - Ini config in stow's style: `[panel]` sections with a `widget` and a `source` (`cpu`, `gpu0`, `mem`, `net:enp3s0`, `hwmon:coretemp/Package id 0`, `cmd:...`), plus `period`.
-- [ ] defcon: `SUPER+B` → `smg-desk` toggle script. Remove `desktop-hud.ini`, `desktop-hud.sh` and the `shud-overlay` window rule.
+  - Ini config in the older HUD's style: `[panel]` sections with a `widget` and a `source` (`cpu`, `gpu0`, `mem`, `net:enp3s0`, `hwmon:coretemp/Package id 0`, `cmd:...`), plus `period`.
+- [ ] Compositor keybind → `desk` toggle script, replacing the older HUD.
 - [ ] gui test: `--smg-hidden --smg-screenshot` renders a fixture config without errors.
 
 ## Phase 4: Background layer
@@ -70,7 +70,7 @@ Two Linux-specific constraints:
 - [ ] `detail::LayerPresenter`: bind `zwlr_layer_shell_v1`, `wl_shm` and `wl_output` (v4, for `name`) on a private queue. Create the layer surface with the layer, output, anchor, margin and size. Keep `keyboard_interactivity = none` and an exclusive zone of -1, so the panel doesn't push windows.
 - [ ] Add `GuiConfig::layer` (`none|background|bottom|top|overlay`), plus `output`, `anchor` and `margin`. A non-`none` layer implies hidden rendering. `drawEnd` hands `grab()` to the presenter. Present only when the frame's content changed, and keep two buffers so a buffer the compositor still holds is never written.
 - [ ] Verify early that SDL's hidden window keeps a usable GL context on Wayland. This is the main risk. The fallback is a small surfaceless or pbuffer EGL context.
-- [ ] `smg-desk --layer background --output DP-3` becomes the defcon default.
+- [ ] `desk --layer background --output <monitor>` becomes the default setup.
 
 ## Phase 5: Polish
 
@@ -78,7 +78,7 @@ Two Linux-specific constraints:
 - [ ] X11 click-through via an XFixes empty input shape (`set_click_through` returns false on X11 today).
 - [ ] Optional zero-copy `wl_egl_window` presenter.
 
-## Phase 6: Dependency bump (once smg-desk is stable)
+## Phase 6: Dependency bump (once desk is stable)
 
 > **Deferred (decided 2026-11-07):** first stabilize the current pinned versions with Phases 3–5 and the roadmap's first five. Then decide whether to bump at all. The steps below are scoped so the work is ready if we do; nothing here is scheduled.
 
@@ -89,7 +89,7 @@ Measured 2026-11-07 against upstream HEAD:
 | corrade | `a959501` (2025-06-02) | 168 commits |
 | magnum | `c877983` (2025-06-05) | 425 commits |
 | magnum-plugins | `cdc7b46` (2025-06-03) | 168 commits |
-| magnum-integration | `12e204d`: kolbbond fork, upstream + ImGui docking-branch submodule (1.92.6 WIP) | rebase onto mosra `e3d2b01` |
+| magnum-integration | `12e204d`: our fork, upstream + ImGui docking-branch submodule (1.92.6 WIP) | rebase onto mosra `e3d2b01` |
 | implot | `3da8bd3` (2025-03-19) | 156 commits |
 | implot3d | `743cf42` (2025-05-27) | 222 commits |
 

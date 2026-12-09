@@ -4,7 +4,7 @@
 
 **Goal:** Add `smg::ScenePanel` — a standalone, domain-free 3D scene viewport (meshes, primitives, orbit camera, Phong light) rendered into an embeddable ImGui widget.
 
-**Architecture:** A retained scene of objects (`{mesh, transform, color}`) drawn into an off-screen framebuffer and shown inside an ImGui window via `ImGuiIntegration::image`, with mouse-driven orbit/pan/zoom. Pure-math units (`Bounds`, `Camera`, primitive CPU generation) are split out so they are unit-tested headlessly; GL/GUI units are compile-green + manual smoke tests, matching the existing `test_magnum_*` pattern. Ported from `goose-gui`'s `ScenePanel`/`Mesher`/`Camera`, stripped of EM/FEM coupling.
+**Architecture:** A retained scene of objects (`{mesh, transform, color}`) drawn into an off-screen framebuffer and shown inside an ImGui window via `ImGuiIntegration::image`, with mouse-driven orbit/pan/zoom. Pure-math units (`Bounds`, `Camera`, primitive CPU generation) are split out so they are unit-tested headlessly; GL/GUI units are compile-green + manual smoke tests, matching the existing `test_magnum_*` pattern. Ported from an earlier in-house viewer's `ScenePanel`/`Mesher`/`Camera`, stripped of its domain coupling.
 
 **Tech Stack:** C++17, Magnum (GL, MeshTools, Primitives, Shaders, Trade), Corrade, Dear ImGui via MagnumIntegration. Build: CMake superbuild.
 
@@ -146,7 +146,7 @@ struct Bounds {
 // compute an AABB over a vertex span
 [[nodiscard]] Bounds compute_bounds(Corrade::Containers::ArrayView<const Vertex> verts);
 
-// single Phong light + material defaults (ported from goose-gui)
+// single Phong light + material defaults
 struct LightProperties {
 	Magnum::Color3 ambient{0.6f, 0.6f, 0.6f};
 	Magnum::Color3 diffuse{1.0f, 1.0f, 1.0f};
